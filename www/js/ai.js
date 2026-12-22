@@ -6,7 +6,7 @@ const claudeHead = key => ({ 'x-api-key': key, 'anthropic-version': '2023-06-01'
 export const SERVICES = {
   gemini: { name: 'Gemini', does: 'Script and video', url: 'https://aistudio.google.com/apikey', check: k => fetch(G + '/models?pageSize=1', { headers: { 'x-goog-api-key': k } }) },
   claude: { name: 'Claude', does: 'Script and captions', url: 'https://platform.claude.com/settings/keys', check: k => fetch('https://api.anthropic.com/v1/models?limit=1', { headers: claudeHead(k) }) },
-  eleven: { name: 'ElevenLabs', does: 'Voice', url: 'https://elevenlabs.io/app/settings/api-keys', check: k => fetch('https://api.elevenlabs.io/v1/voices', { headers: { 'xi-api-key': k } }) },
+  eleven: { name: 'ElevenLabs', does: 'Voice', url: 'https://elevenlabs.io/app/developers/api-keys', check: k => fetch('https://api.elevenlabs.io/v1/voices', { headers: { 'xi-api-key': k } }) },
 };
 
 async function ok(p, who) {

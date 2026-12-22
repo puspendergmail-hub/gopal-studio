@@ -1,8 +1,3 @@
-// Fill these two from Supabase > Project Settings > API (see docs/LOGIN-SETUP.md).
-// The publishable (anon) key is safe in an app. Never put the service_role key here.
-export const SUPABASE_URL = '';
-export const SUPABASE_KEY = '';
-
 // Public policy pages (GitHub Pages, docs/ folder).
 export const POLICY_URL = 'https://puspendergmail-hub.github.io/gopal-studio/';
 // Reports of bad AI content go to a Google Form you own (docs/PLAY-STORE.md, step 2).

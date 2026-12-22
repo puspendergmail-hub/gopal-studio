@@ -23,7 +23,7 @@ POST ON TIME
 Choose a date and time. The app reminds you, and you share the video with one tap to the app you like.
 
 PRIVATE BY DESIGN
-No account needed. No ads. Your videos stay on your phone until you share them, and your keys are stored encrypted on your phone.
+Your account and login stay on your phone, not on a server. No ads. Your videos stay on your phone until you share them, and your keys are stored encrypted on your phone.
 
 AI can make mistakes, so check each video before you post it. You can report unsafe AI content inside the app. For people aged 18 and over.
 
@@ -37,16 +37,16 @@ Gopal Studio is an independent app and is not made or approved by Google, Anthro
 | Page | Answer |
 |---|---|
 | Ads | No |
-| App access | All parts work without login. Note for reviewers: "AI steps need the user's own API key. To test without one: Create > I will choose the apps > Script: Myself > type two lines > Generate." |
+| App access | Login is needed. Note for reviewers: "The account is made on the device: tap Get started and enter any name, any email and a password of 8 or more characters. No code is sent. AI steps need the user's own API key. To test without one: Create > I will choose the apps > Script: Myself > type two lines > Generate." |
 | Target age | 18 and over only |
 | Content rating | Utility or productivity app. No violence, sex, drugs or gambling. Users do not talk to each other in the app. Answer Yes if asked about AI-made content |
 | Government, financial, health, news | No |
 | Advertising ID | Not used |
-| Account creation | No accounts |
+| Account creation | Yes, username and password, kept on the device. Deletion page: https://puspendergmail-hub.github.io/gopal-studio/delete-account.html |
 
 **Data safety** (you sign this, so read each question)
 - Collects or shares data: Yes. Encrypted in transit: Yes. Can people ask for deletion: Yes, by email.
 - App activity > Other user-generated content: collected, optional, for app functionality. This is the topic and script sent to the AI service the person chose, and the text of AI reports sent to you.
 - Photos and videos: collected, optional, for app functionality. Four still pictures go to the AI service the person connected, only when they ask for a title and caption.
 - Shared: No, because the person starts each transfer and the app says where it goes.
-- Name, whole videos, keys: not collected. They stay on the phone.
+- Name, email, password hash, whole videos, keys: not collected. They stay on the phone.

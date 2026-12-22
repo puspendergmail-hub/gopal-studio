@@ -37,6 +37,7 @@ test('YouTube details stay private until the chosen time', () => {
   assert.equal(d.status.containsSyntheticMedia, true); assert.equal(d.snippet.title.length, 100); assert.ok(!/[<>]/.test(d.snippet.title));
 });
 test('details for own video', () => { const d = parseDetails('{"title":"<b>Chai","caption":"c","hashtags":["#a b",""]}'); assert.deepEqual(d, { title: 'bChai', caption: 'c', tags: '#ab' }); assert.throws(() => parseDetails('no'), /incomplete/); assert.throws(() => parseDetails('{}'), /empty/); });
+test('wrong passwords wait longer', async () => { const { waitFor } = await import('../www/js/auth.js'); assert.equal(waitFor(4), 0); assert.equal(waitFor(5), 30000); assert.equal(waitFor(6), 60000); assert.equal(waitFor(50), 900000); });
 test('own lines become scenes', () => assert.equal(ownScript('t', 'a\n\n b ').scenes.length, 2));
 test('scene times fill the video', () => { const t = timings([{ say: 'short' }, { say: 'a much longer line here' }], 15); assert.ok(Math.abs(t[1].start + t[1].dur - 15) < 1e-9); });
 test('finds the video in a Gemini reply', () => assert.equal(findVideo({ steps: [{ type: 'user_input', content: [] }, { type: 'model_output', content: [{ type: 'video', data: 'AA' }] }] }).data, 'AA'));

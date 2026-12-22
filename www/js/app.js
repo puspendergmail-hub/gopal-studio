@@ -11,7 +11,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};
 const cap = window.Capacitor?.isNativePlatform?.() ? window.Capacitor.Plugins : null;
 const PLACES = ['Instagram', 'Facebook', 'YouTube', 'Snapchat'];
 
-const S = { sch: null, name: '', keys: {}, posts: [], tab: 'soon', auth: {}, urls: [], busy: false,
+const S = { sch: null, name: '', keys: {}, posts: [], tab: 'soon', email: '', urls: [], busy: false,
   form: { topic: '', lang: 'Hindi', secs: 15, style: 'Fun', mode: '', script: '', voice: 'none', video: 'text', lines: '' }, draft: null };
 
 const I = (p, s = 24) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
@@ -37,15 +37,14 @@ function toast(t) { const e = $('#toast'); e.textContent = t; e.classList.add('s
 const field = (id, label, attrs, val = '') => `<label for="${id}">${label}<input class="in" id="${id}" name="${id}" value="${esc(val)}" ${attrs}></label>`;
 const agree = `<p class="dim small">By continuing you agree to the <a href="${POLICY_URL}terms.html" target="_blank" rel="noopener">Terms</a> and <a href="${POLICY_URL}privacy.html" target="_blank" rel="noopener">Privacy Policy</a>.</p>`;
 const REASONS = ['Sexual or violent', 'Hate or bullying', 'Harmful to children', 'False or cheating', 'Something else'];
-const authNote = () => auth.ready ? '' : `<div class="empty"><b>Login is not switched on yet</b><span class="dim">The code email needs a one-time setup. You can test the app without an account.</span></div><button type="button" class="btn line" data-act="guest">Test without account</button>`;
 
 const pages = {
-  welcome: () => `<section class="page welcome"><div class="hill"></div><div><img src="img/logo.webp" alt="Gopal Studio"><h1>Create videos and post on time</h1></div>${ART}<div class="end">${auth.ready ? '<button class="btn" data-go="signup">Create account</button><button class="btn line" data-go="login">Log in</button>' : '<button class="btn" data-act="guest">Get started</button>'}${agree}</div></section>`,
-  signup: () => `<section class="page">${head('Create account', 'welcome')}<form data-form="signup">${field('name', 'Your name', 'required maxlength="40" autocomplete="name"', S.auth.name)}${field('email', 'Gmail', 'type="email" required autocomplete="email" inputmode="email"', S.auth.email)}${field('password', 'Make a password', 'type="password" required minlength="8" autocomplete="new-password"')}<p class="dim small">At least 8 characters. Do not use your Gmail password.</p><p class="err" role="alert"></p><button class="btn" ${auth.ready ? '' : 'disabled'}>Send code</button></form>${authNote()}</section>`,
-  login: () => `<section class="page">${head('Log in', 'welcome')}<form data-form="login">${field('email', 'Gmail', 'type="email" required autocomplete="email" inputmode="email"', S.auth.email)}${field('password', 'Password', 'type="password" required autocomplete="current-password"')}<p class="err" role="alert"></p><button class="btn" ${auth.ready ? '' : 'disabled'}>Log in</button></form>${auth.ready ? '<button class="link" data-go="forgot">Forgot password?</button>' : authNote()}</section>`,
-  forgot: () => `<section class="page">${head('Forgot password', 'login')}<p class="dim">We will email you a code.</p><form data-form="forgot">${field('email', 'Gmail', 'type="email" required autocomplete="email"', S.auth.email)}<p class="err" role="alert"></p><button class="btn">Send code</button></form></section>`,
-  code: () => `<section class="page">${head('Enter the code', S.auth.kind === 'recovery' ? 'forgot' : 'signup')}<p class="dim">We sent a code to ${esc(S.auth.email)}. Check spam too.</p><form data-form="code"><label for="code">Code<input class="in code" id="code" name="code" inputmode="numeric" autocomplete="one-time-code" required pattern="[0-9]{6,8}" maxlength="8"></label>${S.auth.kind === 'recovery' ? field('password', 'New password', 'type="password" required minlength="8" autocomplete="new-password"') : ''}<p class="err" role="alert"></p><button class="btn">Verify</button></form><button class="link" data-act="resend">Send a new code</button></section>`,
-  name: () => `<section class="page">${head('What is your name?', 'welcome')}<p class="dim">We will use it to greet you.</p><form data-form="name">${field('name', 'Your name', 'required maxlength="40" autocomplete="name"', S.name)}<button class="btn">Continue</button></form></section>`,
+  welcome: () => `<section class="page welcome"><div class="hill"></div><div><img src="img/logo.webp" alt="Gopal Studio"><h1>Create videos and post on time</h1></div>${ART}<div class="end"><button class="btn" data-go="signup">Get started</button>${agree}</div></section>`,
+  signup: () => `<section class="page">${head('Create account', 'welcome')}<form data-form="signup">${field('name', 'Your name', 'required maxlength="40" autocomplete="name"', S.name)}${field('email', 'Gmail', 'type="email" required maxlength="120" autocomplete="username" inputmode="email"')}${field('password', 'Make a password', 'type="password" required minlength="8" maxlength="100" autocomplete="new-password"')}${field('again', 'Type it again', 'type="password" required maxlength="100" autocomplete="new-password"')}<p class="dim small">Use at least 8 characters, and not your Gmail password. This account stays only on this phone, so keep the password safe. We cannot recover it.</p><p class="err" role="alert"></p><button class="btn">Create account</button></form></section>`,
+  login: () => `<section class="page welcome" style="text-align:left;align-items:stretch;justify-content:flex-start"><img src="img/logo.webp" alt="Gopal Studio" style="width:120px;border-radius:28px;margin-bottom:4px"><h1 style="text-align:center;max-width:none">Welcome back</h1><form data-form="login">${field('email', 'Gmail', 'type="email" required autocomplete="username" inputmode="email"')}${field('password', 'Password', 'type="password" required autocomplete="current-password"')}<p class="err" role="alert"></p><button class="btn">Log in</button></form><button class="link" data-go="forgot">Forgot password?</button></section>`,
+  forgot: () => `<section class="page">${head('Forgot password', 'login')}<p>Your account is only on this phone, so nobody can send you a new password, not even us.</p><p>You can delete everything on this phone and create a new account. Your videos, posts and keys in this app will be lost. This cannot be undone.</p><p class="err" role="alert"></p><button class="btn" data-act="reset">Delete and start again</button><button class="btn line" data-go="login">Try password again</button></section>`,
+  password: () => `<section class="page">${head('Change password', 'settings')}<form data-form="password">${field('old', 'Old password', 'type="password" required autocomplete="current-password"')}${field('password', 'New password', 'type="password" required minlength="8" maxlength="100" autocomplete="new-password"')}${field('again', 'Type new password again', 'type="password" required maxlength="100" autocomplete="new-password"')}<p class="err" role="alert"></p><button class="btn">Change password</button></form></section>`,
+  name: () => `<section class="page">${head('Your name', 'settings')}<form data-form="name">${field('name', 'Your name', 'required maxlength="40" autocomplete="name"', S.name)}<p class="err" role="alert"></p><button class="btn">Save</button></form></section>`,
 
   home() {
     const next = S.posts.filter(p => p.at && !p.done).sort((a, b) => a.at - b.at)[0];
@@ -83,9 +82,9 @@ const pages = {
   settings: () => `<section class="page tabs">${head('Settings', 'home')}<div><h2>AI apps</h2>${Object.entries(SERVICES).map(([k, s]) => `<div class="row"><span class="mark">${s.name[0]}</span><span class="t"><b>${s.name}</b><span class="dim small">${s.does}</span></span><button class="btn sm ${S.keys[k] ? 'on' : 'line'}" data-go="key-${k}">${S.keys[k] ? 'Connected' : 'Connect'}</button></div>`).join('')}<p class="lock small">${ic.lock}Your keys are encrypted</p></div>
     <div><h2>Post to</h2><p class="dim small">${YOUTUBE_ON ? 'YouTube can post by itself once connected. For the others,' : 'At the time you choose,'} the app reminds you and you share the video with one tap.</p>${PLACES.map(p => `<div class="row"><span class="mark b">${p[0]}</span><b class="t">${p}</b>${p === 'YouTube' && YOUTUBE_ON ? `<button class="btn sm ${S.yt ? 'on' : 'line'}" data-go="youtube">${S.yt ? 'Connected' : 'Connect'}</button>` : '<span class="dim small">Reminder</span>'}</div>`).join('')}</div>
     <div><h2>About</h2><div class="row"><a class="t" href="${POLICY_URL}privacy.html" target="_blank" rel="noopener">Privacy Policy</a></div><div class="row"><a class="t" href="${POLICY_URL}terms.html" target="_blank" rel="noopener">Terms</a></div></div>
-    <div><h2>${S.guest ? 'You' : 'Account'}</h2><div class="row"><span class="t"><b>${esc(S.name)}</b><span class="dim small">${esc(S.auth.email || 'Saved only on this phone')}</span></span><button class="btn sm line" data-go="name">Edit name</button></div>${S.guest ? '' : '<button class="btn line" data-act="logout">Log out</button>'}<button class="link" style="color:var(--bad)" data-go="remove">${S.guest ? 'Delete everything on this phone' : 'Delete account'}</button></div></section>${nav('settings')}`,
+    <div><h2>Account</h2><div class="row"><span class="t"><b>${esc(S.name)}</b><span class="dim small">${esc(S.email)}</span></span><button class="btn sm line" data-go="name">Edit name</button></div><div style="display:grid;gap:10px;margin-top:12px"><button class="btn line" data-go="password">Change password</button><button class="btn line" data-act="logout">Log out</button><button class="link" style="color:var(--bad)" data-go="remove">Delete account</button></div></div></section>${nav('settings')}`,
   report: id => `<section class="page">${head('Report AI content', 'post-' + id)}<p class="dim">What is wrong with this video?</p>${REPORT_FORM_ID ? '' : '<div class="empty"><b>Reports are not switched on yet</b><span class="dim">This is a test version of the app.</span></div>'}<form data-form="report" data-id="${id}"><div class="opts" style="margin:0">${REASONS.map((r, i) => `<label class="opt" style="width:100%;display:flex;gap:12px;align-items:center"><input type="radio" name="why" value="${r}" required ${i ? '' : 'checked'}>${r}</label>`).join('')}</div><label for="note">Tell us more (optional)<textarea class="in" id="note" name="note" rows="3" maxlength="500"></textarea></label><p class="dim small">We receive your reason, your note and the video title. The video itself stays on your phone.</p><p class="err" role="alert"></p><button class="btn" ${REPORT_FORM_ID ? '' : 'disabled'}>Send report</button></form></section>`,
-  remove: () => `<section class="page">${head(S.guest ? 'Delete everything?' : 'Delete account?', 'settings')}<p>Your videos, posts and keys on this phone will be deleted.${S.guest ? '' : ' Your account will be deleted too, and you will need to sign up again.'} This cannot be undone.</p><p class="err" role="alert"></p><button class="btn" data-act="remove">Yes, delete</button><button class="btn line" data-go="settings">Keep it</button></section>`,
+  remove: () => `<section class="page">${head('Delete account?', 'settings')}<p>Your account, videos, posts and keys on this phone will be deleted. To use the app again you will need to sign up again. This cannot be undone.</p><p class="dim">Videos already on YouTube or other apps stay there.</p><p class="err" role="alert"></p><button class="btn" data-act="remove">Yes, delete</button><button class="btn line" data-go="settings">Keep it</button></section>`,
   youtube: () => `<section class="page">${head('YouTube', 'settings')}<p>Gopal Studio uses YouTube API Services to upload the videos you schedule. It cannot see your other videos, comments or password.</p><p class="dim">By connecting you agree to the <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener">YouTube Terms</a>, the <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Google Privacy Policy</a> and our <a href="${POLICY_URL}privacy.html" target="_blank" rel="noopener">Privacy Policy</a>.</p><p class="err" role="alert"></p>${S.yt ? `<button class="btn line" data-act="ytoff">Disconnect</button><p class="dim small">To remove access fully, also remove Gopal Studio at <a href="https://myaccount.google.com/permissions" target="_blank" rel="noopener">your Google permissions page</a>.</p>` : '<button class="btn" data-act="yton">Connect YouTube</button>'}</section>`,
   key(id) {
     const s = SERVICES[id];
@@ -111,14 +110,12 @@ const pages = {
 };
 
 let cur = '';
-const parent = { signup: 'welcome', login: 'welcome', forgot: 'login', code: 'signup', name: 'settings', remove: 'settings', key: 'settings', post: 'posts', sched: 'posts', report: 'posts', youtube: 'settings', create: 'home', posts: 'home', settings: 'home' };
+const parent = { signup: 'welcome', forgot: 'login', password: 'settings', name: 'settings', remove: 'settings', key: 'settings', post: 'posts', sched: 'posts', report: 'posts', youtube: 'settings', create: 'home', posts: 'home', settings: 'home' };
 function go(to) { if (S.busy) return; if (location.hash === '#' + to) draw(); else location.hash = to; }
 async function draw() {
   let r = location.hash.slice(1) || 'home';
-  if (!S.in && !['welcome', 'signup', 'login', 'forgot', 'code', 'name'].includes(r)) r = 'welcome';
-  if (S.in && !S.name) r = 'name';
-  if (S.in && ['welcome', 'signup', 'login', 'forgot', 'code'].includes(r)) r = 'home';
-  if (r === 'code' && !S.auth.email) r = 'signup';
+  const out = ['welcome', 'signup', 'login', 'forgot'];
+  if (S.in) { if (out.includes(r)) r = 'home'; } else if (S.acct) { if (r !== 'forgot') r = 'login'; } else if (r !== 'signup') r = 'welcome';
   if (r === 'making' && !S.busy) r = 'create';
   const [, k, a] = r.match(/^(\w+)(?:-(.+))?$/) || [], keep = r === cur ? scrollY : 0;
   S.urls.forEach(URL.revokeObjectURL); S.urls = [];
@@ -138,7 +135,7 @@ async function saveEdit() {
   const d = Object.fromEntries(new FormData(f)); Object.assign(p, { title: d.title.trim() || p.title, caption: d.caption, tags: d.tags.trim() }); await put('posts', p.id, p);
 }
 const fail = e => { const x = $('.err'); if (x) { x.textContent = e.message || 'Something went wrong.'; x.scrollIntoView({ block: 'center' }); } else toast(e.message); };
-async function enter(name, email) { S.in = true; S.name = name || S.name; S.auth.email = email || ''; await put('kv', 'me', { name: S.name, email, guest: S.guest }); go('home'); }
+async function enter(a) { S.in = S.acct = true; S.name = a.name; S.email = a.email; go('home'); if (location.hash === '#home') draw(); }
 
 const writer = () => S.keys.gemini ? 'gemini' : S.keys.claude ? 'claude' : null;
 async function pictures(blob) {
@@ -247,11 +244,10 @@ async function ytToken(ask) {
   catch (e) { throw new Error(e.code === 'CANCELLED' ? 'You did not allow YouTube access.' : 'Could not connect to Google. Please try again.'); }
 }
 const forms = {
-  async signup(d) { S.auth = { name: d.name.trim(), email: d.email.trim(), kind: 'signup' }; if (await auth.signUp(S.auth.name, S.auth.email, d.password) === 'done') await enter(S.auth.name, S.auth.email); else go('code'); },
-  async login(d) { S.auth = { email: d.email.trim(), kind: 'signup' }; try { const u = await auth.logIn(S.auth.email, d.password); await enter(u.user_metadata?.name, S.auth.email); } catch (e) { if (e.code !== 'email_not_confirmed') throw e; await auth.resend(S.auth.email).catch(() => {}); go('code'); } },
-  async forgot(d) { S.auth = { email: d.email.trim(), kind: 'recovery' }; await auth.forgot(S.auth.email); go('code'); },
-  async code(d) { const u = S.auth.verified ||= await auth.verify(S.auth.email, d.code, S.auth.kind); if (S.auth.kind === 'recovery') await auth.newPassword(d.password); await enter(u.user_metadata?.name || S.auth.name, S.auth.email); },
-  async name(d) { S.name = d.name.trim(); if (!S.name) throw new Error('Please type your name.'); await enter(S.name, S.auth.email); },
+  async signup(d) { await enter(await auth.signUp(d.name, d.email, d.password, d.again)); },
+  async login(d) { await enter(await auth.logIn(d.email, d.password)); },
+  async password(d) { await auth.changePassword(d.old, d.password, d.again); toast('Password changed'); go('settings'); },
+  async name(d) { const n = d.name.trim(); if (!n) throw new Error('Please type your name.'); await auth.rename(n); S.name = n; toast('Name saved'); go('settings'); },
   async key(d, el) { const id = el.dataset.id, k = d.key.trim(); await checkKey(id, k); await setSecret(id, k); S.keys[id] = true; toast(SERVICES[id].name + ' connected'); go('settings'); },
   async report(d, el) {
     const p = S.posts.find(x => x.id === el.dataset.id), text = [d.why, d.note, 'Title: ' + (p?.title || '')].filter(Boolean).join('\n');
@@ -286,10 +282,9 @@ const acts = {
   async yton() { await ytToken(true); S.yt = true; await put('kv', 'yt', true); toast('YouTube connected'); go('settings'); },
   async ytoff() { S.yt = false; await del('kv', 'yt'); go('settings'); },
   own: pickOwn, make: () => { S.draft = null; return make(); }, free: () => make(true), backcreate: () => { S.draft = null; location.replace('#create'); },
-  guest() { S.guest = true; S.auth = {}; S.in = true; go('name'); draw(); },
-  async resend() { await (S.auth.kind === 'recovery' ? auth.forgot : auth.resend)(S.auth.email); toast('New code sent'); },
-  async logout() { await auth.logOut(); await del('kv', 'me'); location.hash = 'welcome'; location.reload(); },
-  async remove() { if (!S.guest) await auth.deleteAccount(); for (const p of S.posts) { await remind({ ...p, done: true }); await clearShared(p.id); } await wipe(); location.hash = 'welcome'; location.reload(); },
+  async logout() { await auth.logOut(); location.hash = 'login'; location.reload(); },
+  async remove() { for (const p of S.posts) { await remind({ ...p, done: true }); await clearShared(p.id); } await wipe(); location.hash = 'welcome'; location.reload(); },
+  async reset(el) { if (!el.dataset.sure) { el.dataset.sure = 1; el.textContent = 'Tap again to delete everything'; return; } await acts.remove(); },
   async unkey(el) { await delSecret(el.dataset.id); delete S.keys[el.dataset.id]; for (const k of ['script', 'video', 'voice']) if (S.form[k] === el.dataset.id) S.form[k] = { script: '', video: 'text', voice: 'none' }[k]; go('settings'); },
   async share(el) { await saveEdit(); await share(S.posts.find(p => p.id === el.dataset.id)); },
   async again(el) { await saveEdit(); const p = S.posts.find(x => x.id === el.dataset.id); Object.assign(S.form, p.form); for (const [k, no] of [['script', ''], ['video', 'text'], ['voice', 'none']]) if (SERVICES[S.form[k]] && !S.keys[S.form[k]]) S.form[k] = no; go('create'); },
@@ -318,9 +313,8 @@ addEventListener('hashchange', draw);
 cap?.App?.addListener('backButton', () => { if (S.busy) return; const [k, id] = cur.split('-'); if (k === 'sched' || k === 'report') go('post-' + id); else if (parent[k]) go(parent[k]); else cap.App.exitApp(); });
 cap?.LocalNotifications?.addListener('localNotificationActionPerformed', n => go('post-' + n.notification.extra.id));
 
-const me = await get('kv', 'me');
-S.name = me?.name || ''; S.guest = !!me?.guest; S.auth.email = me?.email || '';
-S.in = !!me && (S.guest ? !auth.ready : await auth.signedIn());
+const me = await auth.account(), old = !me && await get('kv', 'me');
+S.acct = !!me; S.in = !!me?.in; S.name = me?.name || old?.name || ''; S.email = me?.email || '';
 for (const k of Object.keys(SERVICES)) if (await getSecret(k).catch(() => null)) S.keys[k] = true;
 S.always = !!(await get('kv', 'always'));
 S.yt = YOUTUBE_ON && !!(await get('kv', 'yt'));
