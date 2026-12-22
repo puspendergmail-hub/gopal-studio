@@ -11,6 +11,9 @@ export const REPORT_FIELD = ''; // like entry.123456789
 
 // Turn on only after docs/YOUTUBE-SETUP.md is finished.
 export const YOUTUBE_ON = true;
+// true only after Google verifies the app AND the YouTube API audit passes. Until then only test users can connect,
+// so a public release must have YOUTUBE_ON = false.
+export const YOUTUBE_APPROVED = false;
 
 export const GEMINI_TEXT_MODEL = 'gemini-flash-latest';
 export const GEMINI_VIDEO_MODEL = 'gemini-omni-1.1-flash';

@@ -82,7 +82,7 @@ form{display:flex;flex-direction:column;gap:18px}
 .opt[aria-pressed=true]{background:#fff;color:var(--on)}.opt[aria-pressed=true] small{color:#4A463D}
 /* lists */
 .row{display:flex;align-items:center;gap:14px;padding:14px 0;border-bottom:1px solid var(--line);min-height:72px}
-.row:last-child{border:0}.row .t{flex:1}.row b{display:block;font-weight:600}
+.row:last-child{border:0}.row .t{flex:1}.row b{display:block;font-weight:600}.row .t{overflow-wrap:anywhere}
 .mark{flex:none;width:44px;height:44px;border-radius:14px;background:var(--green);display:grid;place-items:center;font-weight:800;font-size:18px}
 .mark.b{background:var(--blue)}
 .step{display:flex;gap:14px;align-items:center}

@@ -52,6 +52,7 @@ const pages = {
   create() {
     const f = S.form, m = f.mode, plan = autoPlan(S.keys), video = m === 'auto' ? plan?.video : f.video, usd = video === 'gemini' ? (10 * GEMINI_VIDEO_USD_PER_SEC).toFixed(2) : 0;
     const who = { gemini: 'Gemini', claude: 'Claude', eleven: 'ElevenLabs', text: 'Moving text (free)', none: 'No voice' };
+    const used = m === 'auto' ? plan && [plan.script, plan.video, plan.voice] : m === 'pick' ? [f.script, f.video, f.video === 'text' && f.voice] : null, sent = [...new Set(used || [])].filter(k => SERVICES[k]).map(k => SERVICES[k].name);
     return `<section class="page tabs"><h1>Create video</h1><div class="big"><label for="topic">Your topic</label><textarea id="topic" data-in="topic" rows="3" maxlength="400" placeholder="How to make masala chai at home">${esc(f.topic)}</textarea></div>
     <div><h2>Length</h2>${chips('secs', [[15, '15 sec'], [30, '30 sec'], [60, '60 sec']])}</div>
     <div class="two"><label for="lang">Language<select class="in" id="lang" data-in="lang">${['Hindi', 'English', 'Hinglish', 'Gujarati', 'Marathi', 'Bengali', 'Tamil', 'Telugu'].map(x => `<option ${x === f.lang ? 'selected' : ''}>${x}</option>`).join('')}</select></label><label for="style">Style<select class="in" id="style" data-in="style">${['Fun', 'Calm', 'Teaching', 'Devotional', 'Business', 'Story'].map(x => `<option ${x === f.style ? 'selected' : ''}>${x}</option>`).join('')}</select></label></div>
@@ -64,7 +65,7 @@ const pages = {
     <div class="mode ${m === 'auto' ? 'on' : m ? 'off' : ''}"><button type="button" data-mode="auto" aria-pressed="${m === 'auto'}" ${m === 'pick' ? 'disabled' : ''}><span class="t"><b>Auto</b><span class="dim small">The app picks from the keys you added</span></span><span class="sw"></span></button>
     ${m === 'auto' ? `<div class="body">${plan ? `<p>Script: ${who[plan.script]}<br>Video: ${who[plan.video]}${plan.video === 'text' ? `<br>Voice: ${who[plan.voice]}` : ''}</p>` : '<p>Auto needs a Gemini or Claude key.</p><button type="button" class="btn sm line" data-go="settings">Add a key</button>'}</div>` : ''}</div>
     ${m ? `<p class="dim small">Turn this off to use the other one.</p>` : ''}</div>
-    ${usd ? `<p>Gemini will charge your account about $${usd} for this video.</p>` : ''}<p class="err" role="alert"></p><button class="btn" data-act="make" ${!m || (m === 'auto' && !plan) ? 'disabled' : ''}>${ic.spark}Make video</button></section>${nav('create')}`;
+    ${sent.length ? `<p class="dim small">Your topic and script will be sent to ${sent.join(' and ')}.</p>` : ''}${usd ? `<p>Gemini will charge your account about $${usd} for this video.</p>` : ''}<p class="err" role="alert"></p><button class="btn" data-act="make" ${!m || (m === 'auto' && !plan) ? 'disabled' : ''}>${ic.spark}Make video</button></section>${nav('create')}`;
   },
   making: () => `<section class="page"><h1>Making your video</h1><div id="steps" style="display:flex;flex-direction:column;gap:18px"></div><div class="bar"><div id="bar"></div></div><p class="dim">Keep the app open until this finishes.</p><p class="err" role="alert"></p><div class="end" id="after"></div></section>`,
   posts() {
@@ -124,6 +125,9 @@ async function addPost(blob, p) {
   await put('videos', id, blob); await put('posts', id, post); S.posts.unshift(post);
   navigator.storage?.persist?.(); return id;
 }
+const fileName = (id, type = '') => `gopal-studio-${id.slice(0, 6)}.${type.includes('webm') ? 'webm' : type.includes('quicktime') ? 'mov' : 'mp4'}`;
+// Sharing leaves a copy in the app's cache; remove it when the video is deleted.
+async function clearShared(id) { if (cap?.Filesystem) for (const t of ['webm', 'quicktime', 'mp4']) await cap.Filesystem.deleteFile({ path: fileName(id, t), directory: 'CACHE' }).catch(() => {}); }
 const noteId = id => parseInt(id.slice(0, 7), 16);
 async function remind(p) {
   if (!cap?.LocalNotifications) return true;
@@ -135,7 +139,7 @@ async function remind(p) {
 }
 async function share(p) {
   const b = await get('videos', p.id); if (!b) throw new Error('This video is missing from the phone.');
-  const name = `gopal-studio-${p.id.slice(0, 6)}.${b.type.includes('webm') ? 'webm' : b.type.includes('quicktime') ? 'mov' : 'mp4'}`;
+  const name = fileName(p.id, b.type);
   if (cap?.Share && cap?.Filesystem) {
     const size = 3 * 256 * 1024;
     for (let i = 0; i < b.size; i += size) {
@@ -228,11 +232,11 @@ const acts = {
   guest() { S.guest = true; S.auth = {}; S.in = true; go('name'); draw(); },
   async resend() { await (S.auth.kind === 'recovery' ? auth.forgot : auth.resend)(S.auth.email); toast('New code sent'); },
   async logout() { await auth.logOut(); await del('kv', 'me'); location.hash = 'welcome'; location.reload(); },
-  async remove() { if (!S.guest) await auth.deleteAccount(); for (const p of S.posts) await remind({ ...p, done: true }); await wipe(); location.hash = 'welcome'; location.reload(); },
+  async remove() { if (!S.guest) await auth.deleteAccount(); for (const p of S.posts) { await remind({ ...p, done: true }); await clearShared(p.id); } await wipe(); location.hash = 'welcome'; location.reload(); },
   async unkey(el) { await delSecret(el.dataset.id); delete S.keys[el.dataset.id]; for (const k of ['script', 'video', 'voice']) if (S.form[k] === el.dataset.id) S.form[k] = { script: '', video: 'text', voice: 'none' }[k]; go('settings'); },
   share: el => share(S.posts.find(p => p.id === el.dataset.id)),
   async done(el) { const p = S.posts.find(x => x.id === el.dataset.id); p.done = true; await put('posts', p.id, p); await remind(p); S.tab = 'done'; go('posts'); },
-  async drop(el) { if (!el.dataset.sure) { el.dataset.sure = 1; el.textContent = 'Tap again to delete'; return; } const p = S.posts.find(x => x.id === el.dataset.id); await remind({ ...p, done: true }); await del('posts', p.id); await del('videos', p.id); S.posts = S.posts.filter(x => x !== p); go('posts'); },
+  async drop(el) { if (!el.dataset.sure) { el.dataset.sure = 1; el.textContent = 'Tap again to delete'; return; } const p = S.posts.find(x => x.id === el.dataset.id); await remind({ ...p, done: true }); await del('posts', p.id); await del('videos', p.id); await clearShared(p.id); S.posts = S.posts.filter(x => x !== p); go('posts'); },
 };
 document.addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b || b.disabled) return; const d = b.dataset;
