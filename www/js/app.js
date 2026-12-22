@@ -1,6 +1,6 @@
 import * as auth from './auth.js';
 import { get, put, del, all, wipe, getSecret, setSecret, delSecret } from './store.js';
-import { SERVICES, checkKey, writeScript, ownScript, makeVoice, geminiVideo } from './ai.js';
+import { SERVICES, checkKey, writeScript, ownScript, makeVoice, geminiVideo, describeVideo } from './ai.js';
 import { textVideo } from './render.js';
 import { GEMINI_VIDEO_USD_PER_SEC, POLICY_URL, REPORT_FORM_ID, REPORT_FIELD, YOUTUBE_ON } from './config.js';
 import { upload } from './youtube.js';
@@ -91,9 +91,14 @@ const pages = {
     const s = SERVICES[id];
     return `<section class="page">${head(s.name, 'settings')}<p class="dim">Use your own ${s.name} account. ${s.name} bills you directly.</p>${[`Open the ${s.name} key page and sign in`, 'Create a key and copy it', 'Come back here and paste it'].map((t, i) => `<div class="step"><i>${i + 1}</i><span>${t}</span></div>`).join('')}<a class="btn line" href="${s.url}" target="_blank" rel="noopener">Open ${s.name}</a><form data-form="key" data-id="${id}">${field('key', S.keys[id] ? 'Replace your key' : 'Your key', 'type="password" required autocomplete="off" placeholder="Paste key here"')}<p class="dim small">Your key is saved encrypted on this phone and sent only to ${s.name}.</p><p class="err" role="alert"></p><button class="btn">Check and save</button></form>${S.keys[id] ? `<button class="link" data-act="unkey" data-id="${id}">Remove key</button>` : ''}</section>`;
   },
+  fill(p) {
+    const w = writer(), langs = ['Hindi', 'English', 'Hinglish', 'Gujarati', 'Marathi', 'Bengali', 'Tamil', 'Telugu'];
+    if (!w) return `<div class="empty"><b>Fill title and caption for me</b><span class="dim small">Add a Gemini or Claude key and AI will write them from your video.</span><br><button type="button" class="btn sm line" style="margin-top:10px" data-go="settings">Add a key</button></div>`;
+    return `<div class="empty" id="fill" style="display:grid;gap:12px"><b style="margin:0">Fill title and caption for me</b><div class="two"><label for="flang" class="small">Language<select class="in" id="flang" data-in="lang">${langs.map(x => `<option ${x === S.form.lang ? 'selected' : ''}>${x}</option>`).join('')}</select></label><label for="about" class="small">About (optional)<input class="in" id="about" maxlength="200"></label></div><button type="button" class="btn sm" data-act="fill" data-id="${p.id}">${ic.spark}Write for me</button><label class="small" style="display:flex;gap:10px;align-items:center;min-height:44px"><input type="checkbox" data-always ${S.always ? 'checked' : ''}>Do this for every video I add</label><p class="dim small">4 still pictures from your video will be sent to ${SERVICES[w].name}, using your key.</p></div>`;
+  },
   post(id) {
     const p = S.posts.find(x => x.id === id); if (!p) return pages.posts();
-    return `<section class="page">${head('Preview and edit', 'posts')}<video class="view" controls playsinline preload="metadata" ${p.thumb ? `poster="${p.thumb}"` : ''} id="view"></video>${p.at ? `<p class="small" style="text-align:center"><b>${state(p)}</b></p>` : ''}<form data-form="edit" data-id="${id}">${field('title', 'Title', 'maxlength="100" required', p.title)}<div><label for="caption">Caption<textarea class="in" id="caption" name="caption" rows="3" maxlength="2000">${esc(p.caption)}</textarea></label><p class="count" id="count">${p.caption.length}/2000</p></div>${field('tags', 'Hashtags', 'maxlength="200" placeholder="#chai #recipe"', p.tags)}${p.ai ? '<p class="dim small">Made with AI. Turn on the AI label when you post, if the app asks.</p>' : ''}<p class="err" role="alert"></p>${p.form ? `<button type="button" class="btn line" data-act="again" data-id="${id}">Regenerate</button>` : ''}<button class="btn" id="save">Schedule</button></form><button class="btn line" data-act="share" data-id="${id}">Share now</button>${p.done ? '' : `<button class="link" data-act="done" data-id="${id}">I have posted it</button>`}${p.ai ? `<button class="link" data-go="report-${id}">Report AI content</button>` : ''}<button class="link" style="color:var(--bad)" data-act="drop" data-id="${id}">Delete video</button></section>`;
+    return `<section class="page">${head('Preview and edit', 'posts')}<video class="view" controls playsinline preload="metadata" ${p.thumb ? `poster="${p.thumb}"` : ''} id="view"></video>${p.at ? `<p class="small" style="text-align:center"><b>${state(p)}</b></p>` : ''}${p.form || p.done ? '' : pages.fill(p)}<form data-form="edit" data-id="${id}">${field('title', 'Title', 'maxlength="100" required', p.title)}<div><label for="caption">Caption<textarea class="in" id="caption" name="caption" rows="3" maxlength="2000">${esc(p.caption)}</textarea></label><p class="count" id="count">${p.caption.length}/2000</p></div>${field('tags', 'Hashtags', 'maxlength="200" placeholder="#chai #recipe"', p.tags)}${p.ai ? '<p class="dim small">Made with AI. Turn on the AI label when you post, if the app asks.</p>' : ''}<p class="err" role="alert"></p>${p.form ? `<button type="button" class="btn line" data-act="again" data-id="${id}">Regenerate</button>` : ''}<button class="btn" id="save">Schedule</button></form><button class="btn line" data-act="share" data-id="${id}">Share now</button>${p.done ? '' : `<button class="link" data-act="done" data-id="${id}">I have posted it</button>`}${p.ai || p.aiText ? `<button class="link" data-go="report-${id}">Report AI content</button>` : ''}<button class="link" style="color:var(--bad)" data-act="drop" data-id="${id}">Delete video</button></section>`;
   },
   sched(id) {
     const p = S.posts.find(x => x.id === id); if (!p) return pages.posts();
@@ -118,7 +123,7 @@ async function draw() {
   const [, k, a] = r.match(/^(\w+)(?:-(.+))?$/) || [], keep = r === cur ? scrollY : 0;
   S.urls.forEach(URL.revokeObjectURL); S.urls = [];
   if (k !== 'sched') S.sch = null; else if (S.sch?.id !== a) openSched(a);
-  app.innerHTML = (Object.hasOwn(pages, k) && (k !== 'key' || Object.hasOwn(SERVICES, a)) ? pages[k] : pages.home).call(pages, a);
+  app.innerHTML = (Object.hasOwn(pages, k) && k !== 'fill' && (k !== 'key' || Object.hasOwn(SERVICES, a)) ? pages[k] : pages.home).call(pages, a);
   cur = r; scrollTo(0, keep);
   if (k === 'post') { const b = await get('videos', a), v = $('#view'); if (b && v) { const u = URL.createObjectURL(b); S.urls.push(u); v.src = u; } }
 }
@@ -135,6 +140,31 @@ async function saveEdit() {
 const fail = e => { const x = $('.err'); if (x) { x.textContent = e.message || 'Something went wrong.'; x.scrollIntoView({ block: 'center' }); } else toast(e.message); };
 async function enter(name, email) { S.in = true; S.name = name || S.name; S.auth.email = email || ''; await put('kv', 'me', { name: S.name, email, guest: S.guest }); go('home'); }
 
+const writer = () => S.keys.gemini ? 'gemini' : S.keys.claude ? 'claude' : null;
+async function pictures(blob) {
+  const v = document.createElement('video'), u = URL.createObjectURL(blob), out = [];
+  try {
+    v.muted = true; v.playsInline = true; v.preload = 'auto'; v.src = u;
+    await new Promise((ok, no) => { v.onloadeddata = ok; v.onerror = no; setTimeout(no, 10000); });
+    const len = Number.isFinite(v.duration) ? v.duration : 4, k = Math.min(1, 640 / Math.max(v.videoWidth, v.videoHeight));
+    const c = document.createElement('canvas'); c.width = Math.round(v.videoWidth * k); c.height = Math.round(v.videoHeight * k);
+    for (const at of [.08, .35, .62, .9]) {
+      await new Promise(ok => { v.onseeked = ok; v.currentTime = len * at; setTimeout(ok, 2500); });
+      c.getContext('2d').drawImage(v, 0, 0, c.width, c.height); out.push(c.toDataURL('image/jpeg', .7).split(',')[1]);
+    }
+    return out;
+  } catch { throw new Error('This phone cannot read the video. Please type the title yourself.'); } finally { URL.revokeObjectURL(u); }
+}
+async function fillDetails(p, about = '') {
+  const w = writer(), box = () => cur === 'post-' + p.id && $('[data-form=edit]'), read = f => f && JSON.stringify([f.title.value, f.caption.value, f.tags.value]), before = read(box());
+  const b = $('#fill .btn'); if (b) { b.disabled = true; b.textContent = 'Writing...'; }
+  try {
+    const d = await describeVideo(w, await getSecret(w), await pictures(await get('videos', p.id)), { lang: S.form.lang, about });
+    // Never write over something typed while the AI was working.
+    if (box() && read(box()) !== before) { toast('You changed the text, so we kept yours'); return; }
+    Object.assign(p, d, { aiText: true }); await put('posts', p.id, p); toast('Title and caption are ready. Please check them.');
+  } finally { if (box()) { if (read(box()) !== before) await saveEdit(); await draw(); } }
+}
 async function snap(blob) {
   const v = document.createElement('video'), u = URL.createObjectURL(blob);
   try {
@@ -181,7 +211,7 @@ async function share(p) {
 }
 function pickOwn() {
   const i = Object.assign(document.createElement('input'), { type: 'file', accept: 'video/*' });
-  i.onchange = async () => { const f = i.files[0]; if (!f) return; if (!f.type.startsWith('video/')) return toast('Please choose a video file'); toast('Adding your video'); try { go('post-' + await addPost(f, { title: f.name.replace(/\.[^.]+$/, '').slice(0, 80) })); } catch { toast('Not enough space on the phone for this video'); } };
+  i.onchange = async () => { const f = i.files[0]; if (!f) return; if (!f.type.startsWith('video/')) return toast('Please choose a video file'); toast('Adding your video'); let id; try { id = await addPost(f, { title: f.name.replace(/\.[^.]+$/, '').slice(0, 80) }); } catch { return toast('Not enough space on the phone for this video'); } go('post-' + id); if (S.always && writer()) { addEventListener('hashchange', () => setTimeout(() => fillDetails(S.posts.find(p => p.id === id)).catch(fail), 50), { once: true }); } };
   i.click();
 }
 async function make(forceText) {
@@ -252,6 +282,7 @@ const forms = {
   },
 };
 const acts = {
+  fill: el => fillDetails(S.posts.find(p => p.id === el.dataset.id), $('#about').value.trim()),
   async yton() { await ytToken(true); S.yt = true; await put('kv', 'yt', true); toast('YouTube connected'); go('settings'); },
   async ytoff() { S.yt = false; await del('kv', 'yt'); go('settings'); },
   own: pickOwn, make: () => { S.draft = null; return make(); }, free: () => make(true), backcreate: () => { S.draft = null; location.replace('#create'); },
@@ -276,7 +307,7 @@ document.addEventListener('click', async e => {
   else if (d.day) { Object.assign(S.sch, { d: +d.day, py: S.sch.y, pm: S.sch.m }); draw(); }
   else if (d.act) try { await acts[d.act](b); } catch (x) { fail(x); }
 });
-document.addEventListener('input', e => { const k = e.target.dataset.in; if (k) S.form[k] = e.target.value; else if ('time' in e.target.dataset) S.sch.time = e.target.value; else if ('kids' in e.target.dataset) S.sch.kids = e.target.checked; else if (e.target.id === 'caption') $('#count').textContent = e.target.value.length + '/2000'; });
+document.addEventListener('input', e => { const k = e.target.dataset.in; if (k) S.form[k] = e.target.value; else if ('time' in e.target.dataset) S.sch.time = e.target.value; else if ('always' in e.target.dataset) { S.always = e.target.checked; put('kv', 'always', S.always); } else if ('kids' in e.target.dataset) S.sch.kids = e.target.checked; else if (e.target.id === 'caption') $('#count').textContent = e.target.value.length + '/2000'; });
 document.addEventListener('submit', async e => {
   e.preventDefault(); const f = e.target, b = f.querySelector('#save, button.btn:not([type=button])'), t = b.textContent, x = f.querySelector('.err'); if (x) x.textContent = '';
   b.disabled = true; b.textContent = 'Please wait';
@@ -291,6 +322,7 @@ const me = await get('kv', 'me');
 S.name = me?.name || ''; S.guest = !!me?.guest; S.auth.email = me?.email || '';
 S.in = !!me && (S.guest ? !auth.ready : await auth.signedIn());
 for (const k of Object.keys(SERVICES)) if (await getSecret(k).catch(() => null)) S.keys[k] = true;
+S.always = !!(await get('kv', 'always'));
 S.yt = YOUTUBE_ON && !!(await get('kv', 'yt'));
 S.posts = (await all('posts')).sort((a, b) => b.made - a.made);
 draw();

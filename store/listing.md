@@ -17,7 +17,7 @@ USE YOUR OWN AI ACCOUNTS
 Add your own key for Gemini, Claude or ElevenLabs to get scripts, voice and AI video. You choose which app does each step, or let Auto choose from the keys you added. These services may charge you under their own prices. The app works without them.
 
 ADD YOUR OWN VIDEO
-Already have a video? Add it from your phone, write a caption and pick a time.
+Already have a video? Add it from your phone and pick a time. Write the title and caption yourself, or let your own Gemini or Claude account write them from the video.
 
 POST ON TIME
 Choose a date and time. The app reminds you, and you share the video with one tap to the app you like.
@@ -47,5 +47,6 @@ Gopal Studio is an independent app and is not made or approved by Google, Anthro
 **Data safety** (you sign this, so read each question)
 - Collects or shares data: Yes. Encrypted in transit: Yes. Can people ask for deletion: Yes, by email.
 - App activity > Other user-generated content: collected, optional, for app functionality. This is the topic and script sent to the AI service the person chose, and the text of AI reports sent to you.
+- Photos and videos: collected, optional, for app functionality. Four still pictures go to the AI service the person connected, only when they ask for a title and caption.
 - Shared: No, because the person starts each transfer and the app says where it goes.
-- Name, videos, keys: not collected. They stay on the phone.
+- Name, whole videos, keys: not collected. They stay on the phone.

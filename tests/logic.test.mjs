@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { details } from '../www/js/youtube.js';
 import { needsPerson, autoPlan, isDue, month, fullText } from '../www/js/logic.js';
-import { parseScript, ownScript, findVideo } from '../www/js/ai.js';
+import { parseDetails, parseScript, ownScript, findVideo } from '../www/js/ai.js';
 import { timings } from '../www/js/render.js';
 
 test('auto uses only connected apps', () => {
@@ -36,6 +36,7 @@ test('YouTube details stay private until the chosen time', () => {
   assert.equal(d.status.privacyStatus, 'private'); assert.equal(d.status.publishAt, '2027-01-05T13:30:00.000Z');
   assert.equal(d.status.containsSyntheticMedia, true); assert.equal(d.snippet.title.length, 100); assert.ok(!/[<>]/.test(d.snippet.title));
 });
+test('details for own video', () => { const d = parseDetails('{"title":"<b>Chai","caption":"c","hashtags":["#a b",""]}'); assert.deepEqual(d, { title: 'bChai', caption: 'c', tags: '#ab' }); assert.throws(() => parseDetails('no'), /incomplete/); assert.throws(() => parseDetails('{}'), /empty/); });
 test('own lines become scenes', () => assert.equal(ownScript('t', 'a\n\n b ').scenes.length, 2));
 test('scene times fill the video', () => { const t = timings([{ say: 'short' }, { say: 'a much longer line here' }], 15); assert.ok(Math.abs(t[1].start + t[1].dur - 15) < 1e-9); });
 test('finds the video in a Gemini reply', () => assert.equal(findVideo({ steps: [{ type: 'user_input', content: [] }, { type: 'model_output', content: [{ type: 'video', data: 'AA' }] }] }).data, 'AA'));
