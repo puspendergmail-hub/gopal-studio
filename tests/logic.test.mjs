@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { autoPlan, isDue, localInput } from '../www/js/logic.js';
+import { details } from '../www/js/youtube.js';
+import { needsPerson, autoPlan, isDue, localInput } from '../www/js/logic.js';
 import { parseScript, ownScript, findVideo } from '../www/js/ai.js';
 import { timings } from '../www/js/render.js';
 
@@ -23,6 +24,16 @@ test('script parsing survives code fences and bad input', () => {
   assert.deepEqual(s.hashtags, ['#ab']); assert.equal(s.scenes.length, 1);
   assert.throws(() => parseScript('sorry'), /incomplete/);
   assert.throws(() => parseScript('{"scenes":[]}'), /empty/);
+});
+test('YouTube-only uploads need no reminder', () => {
+  assert.equal(needsPerson({ at: 1, yt: 'x', places: ['YouTube'] }), false);
+  assert.equal(needsPerson({ at: 1, yt: 'x', places: ['YouTube', 'Instagram'] }), true);
+  assert.equal(needsPerson({ at: 1, places: ['YouTube'] }), true);
+});
+test('YouTube details stay private until the chosen time', () => {
+  const d = details({ title: '<b>' + 'ch'.repeat(90), caption: 'c', at: Date.UTC(2027, 0, 5, 13, 30), kids: false, aiVideo: true });
+  assert.equal(d.status.privacyStatus, 'private'); assert.equal(d.status.publishAt, '2027-01-05T13:30:00.000Z');
+  assert.equal(d.status.containsSyntheticMedia, true); assert.equal(d.snippet.title.length, 100); assert.ok(!/[<>]/.test(d.snippet.title));
 });
 test('own lines become scenes', () => assert.equal(ownScript('t', 'a\n\n b ').scenes.length, 2));
 test('scene times fill the video', () => { const t = timings([{ say: 'short' }, { say: 'a much longer line here' }], 15); assert.ok(Math.abs(t[1].start + t[1].dur - 15) < 1e-9); });

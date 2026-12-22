@@ -9,6 +9,9 @@ export const POLICY_URL = 'https://puspendergmail-hub.github.io/gopal-studio/';
 export const REPORT_FORM_ID = '';
 export const REPORT_FIELD = ''; // like entry.123456789
 
+// Turn on only after docs/YOUTUBE-SETUP.md is finished.
+export const YOUTUBE_ON = false;
+
 export const GEMINI_TEXT_MODEL = 'gemini-flash-latest';
 export const GEMINI_VIDEO_MODEL = 'gemini-omni-1.1-flash';
 export const GEMINI_VIDEO_USD_PER_SEC = 0.10; // 720p; check ai.google.dev/pricing before release

@@ -2,8 +2,9 @@ import * as auth from './auth.js';
 import { get, put, del, all, wipe, getSecret, setSecret, delSecret } from './store.js';
 import { SERVICES, checkKey, writeScript, ownScript, makeVoice, geminiVideo } from './ai.js';
 import { textVideo } from './render.js';
-import { GEMINI_VIDEO_USD_PER_SEC, POLICY_URL, REPORT_FORM_ID, REPORT_FIELD } from './config.js';
-import { isDue, fmt, localInput, autoPlan } from './logic.js';
+import { GEMINI_VIDEO_USD_PER_SEC, POLICY_URL, REPORT_FORM_ID, REPORT_FIELD, YOUTUBE_ON } from './config.js';
+import { upload } from './youtube.js';
+import { needsPerson, isDue, fmt, localInput, autoPlan } from './logic.js';
 
 const $ = s => document.querySelector(s), app = $('#app');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -26,7 +27,7 @@ const nav = a => `<nav aria-label="Main">${[['home', 'Home', ic.home], ['create'
 const chips = (k, xs) => `<div class="chips">${xs.map(([v, t]) => `<button type="button" class="chip" data-set="${k}" data-v="${v}" aria-pressed="${String(S.form[k]) === String(v)}">${t}</button>`).join('')}</div>`;
 const opt = (k, v, t, sub, need) => { const lock = need && !S.keys[need]; return `<button type="button" class="opt" ${lock ? `data-go="key-${need}"` : `data-set="${k}" data-v="${v}"`} aria-pressed="${!lock && S.form[k] === v}">${t}<small>${lock ? 'Tap to add key' : sub}</small></button>`; };
 const thumb = (p, c = '') => p.thumb ? `<img class="thumb ${c}" src="${p.thumb}" alt="">` : `<div class="thumb ${c}"></div>`;
-const state = p => p.done ? 'Posted' : p.at ? (isDue(p) ? 'Time to post' : fmt(p.at)) : 'Not scheduled';
+const state = p => p.yt && !needsPerson(p) && !p.done ? (isDue(p) ? 'YouTube was set to publish this' : fmt(p.at)) : p.done ? 'Posted' : p.at ? (isDue(p) ? 'Time to post' : fmt(p.at)) : 'Not scheduled';
 
 function toast(t) { const e = $('#toast'); e.textContent = t; e.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('show'), 3200); }
 const field = (id, label, attrs, val = '') => `<label for="${id}">${label}<input class="in" id="${id}" name="${id}" value="${esc(val)}" ${attrs}></label>`;
@@ -71,23 +72,24 @@ const pages = {
     return `<section class="page tabs"><h1>My posts</h1><div class="chips" style="margin:0">${Object.entries(T).map(([k, [t]]) => `<button class="chip" data-tab="${k}" aria-pressed="${S.tab === k}">${t}</button>`).join('')}</div><div>${list.map(p => `<button class="row" style="width:100%;text-align:left" data-go="post-${p.id}">${thumb(p, 's')}<span class="t"><b>${esc(p.title)}</b><span class="dim small">${state(p)}${p.places?.length ? '<br>' + esc(p.places.join(', ')) : ''}</span></span></button>`).join('') || '<div class="empty"><b>Nothing here</b><span class="dim">Videos will show here once you add them.</span></div>'}</div></section>${nav('posts')}`;
   },
   settings: () => `<section class="page tabs"><h1>Settings</h1><div><h2>AI apps</h2>${Object.entries(SERVICES).map(([k, s]) => `<div class="row"><span class="mark">${s.name[0]}</span><span class="t"><b>${s.name}</b><span class="dim small">${s.does}</span></span><button class="btn sm ${S.keys[k] ? 'line' : ''}" data-go="key-${k}">${S.keys[k] ? 'Connected' : 'Add key'}</button></div>`).join('')}</div>
-    <div><h2>Post to</h2><p class="dim small">Automatic posting is being built. For now the app reminds you, and you share the video with one tap.</p>${PLACES.map(p => `<div class="row"><span class="mark b">${p[0]}</span><b class="t">${p}</b><span class="dim small">Coming soon</span></div>`).join('')}</div>
+    <div><h2>Post to</h2><p class="dim small">${YOUTUBE_ON ? 'YouTube can post by itself once connected. For the others,' : 'At the time you choose,'} the app reminds you and you share the video with one tap.</p>${PLACES.map(p => `<div class="row"><span class="mark b">${p[0]}</span><b class="t">${p}</b>${p === 'YouTube' && YOUTUBE_ON ? `<button class="btn sm ${S.yt ? 'line' : ''}" data-go="youtube">${S.yt ? 'Connected' : 'Connect'}</button>` : '<span class="dim small">Reminder</span>'}</div>`).join('')}</div>
     <div><h2>About</h2><div class="row"><a class="t" href="${POLICY_URL}privacy.html" target="_blank" rel="noopener">Privacy Policy</a></div><div class="row"><a class="t" href="${POLICY_URL}terms.html" target="_blank" rel="noopener">Terms</a></div></div>
     <div><h2>${S.guest ? 'You' : 'Account'}</h2><div class="row"><span class="t"><b>${esc(S.name)}</b><span class="dim small">${esc(S.auth.email || 'Saved only on this phone')}</span></span><button class="btn sm line" data-go="name">Edit name</button></div>${S.guest ? '' : '<button class="btn line" data-act="logout">Log out</button>'}<button class="link" style="color:var(--bad)" data-go="remove">${S.guest ? 'Delete everything on this phone' : 'Delete account'}</button></div></section>${nav('settings')}`,
   report: id => `<section class="page">${head('Report AI content', 'post-' + id)}<p class="dim">What is wrong with this video?</p>${REPORT_FORM_ID ? '' : '<div class="empty"><b>Reports are not switched on yet</b><span class="dim">This is a test version of the app.</span></div>'}<form data-form="report" data-id="${id}"><div class="opts" style="margin:0">${REASONS.map((r, i) => `<label class="opt" style="width:100%;display:flex;gap:12px;align-items:center"><input type="radio" name="why" value="${r}" required ${i ? '' : 'checked'}>${r}</label>`).join('')}</div><label for="note">Tell us more (optional)<textarea class="in" id="note" name="note" rows="3" maxlength="500"></textarea></label><p class="dim small">We receive your reason, your note and the video title. The video itself stays on your phone.</p><p class="err" role="alert"></p><button class="btn" ${REPORT_FORM_ID ? '' : 'disabled'}>Send report</button></form></section>`,
   remove: () => `<section class="page">${head(S.guest ? 'Delete everything?' : 'Delete account?', 'settings')}<p>Your videos, posts and keys on this phone will be deleted.${S.guest ? '' : ' Your account will be deleted too, and you will need to sign up again.'} This cannot be undone.</p><p class="err" role="alert"></p><button class="btn" data-act="remove">Yes, delete</button><button class="btn line" data-go="settings">Keep it</button></section>`,
+  youtube: () => `<section class="page">${head('YouTube', 'settings')}<p>Gopal Studio uses YouTube API Services to upload the videos you schedule. It cannot see your other videos, comments or password.</p><p class="dim">By connecting you agree to the <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener">YouTube Terms</a>, the <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Google Privacy Policy</a> and our <a href="${POLICY_URL}privacy.html" target="_blank" rel="noopener">Privacy Policy</a>.</p><p class="err" role="alert"></p>${S.yt ? `<button class="btn line" data-act="ytoff">Disconnect</button><p class="dim small">To remove access fully, also remove Gopal Studio at <a href="https://myaccount.google.com/permissions" target="_blank" rel="noopener">your Google permissions page</a>.</p>` : '<button class="btn" data-act="yton">Connect YouTube</button>'}</section>`,
   key(id) {
     const s = SERVICES[id];
     return `<section class="page">${head(s.name, 'settings')}<p class="dim">Use your own ${s.name} account. ${s.name} bills you directly.</p>${[`Open the ${s.name} key page and sign in`, 'Create a key and copy it', 'Come back here and paste it'].map((t, i) => `<div class="step"><i>${i + 1}</i><span>${t}</span></div>`).join('')}<a class="btn line" href="${s.url}" target="_blank" rel="noopener">Open ${s.name}</a><form data-form="key" data-id="${id}">${field('key', S.keys[id] ? 'Replace your key' : 'Your key', 'type="password" required autocomplete="off" placeholder="Paste key here"')}<p class="dim small">Your key is saved encrypted on this phone and sent only to ${s.name}.</p><p class="err" role="alert"></p><button class="btn">Check and save</button></form>${S.keys[id] ? `<button class="link" data-act="unkey" data-id="${id}">Remove key</button>` : ''}</section>`;
   },
   post(id) {
     const p = S.posts.find(x => x.id === id); if (!p) return pages.posts();
-    return `<section class="page">${head('Your video', 'posts')}<video class="view" controls playsinline preload="metadata" ${p.thumb ? `poster="${p.thumb}"` : ''} id="view"></video><form data-form="post" data-id="${id}">${field('title', 'Title', 'maxlength="100" required', p.title)}<label for="caption">Caption<textarea class="in" id="caption" name="caption" rows="3" maxlength="2200">${esc(p.caption)}</textarea></label>${field('at', 'Date and time', 'type="datetime-local"', p.at ? localInput(p.at) : '')}<fieldset style="border:0;padding:0;margin:0"><legend style="font-weight:600;font-size:15px">Post to</legend><div class="two" style="margin-top:8px">${PLACES.map(x => `<button type="button" class="chip" data-place aria-pressed="${!!p.places?.includes(x)}">${x}</button>`).join('')}</div></fieldset>${p.ai ? '<p class="dim small">Made with AI. Turn on the AI label when you post, if the app asks.</p>' : ''}<p class="dim small">We remind you at this time. Then tap Share now to post.</p><p class="err" role="alert"></p><button class="btn">${p.at ? 'Save changes' : 'Schedule'}</button></form><button class="btn line" data-act="share" data-id="${id}">Share now</button>${p.done ? '' : `<button class="link" data-act="done" data-id="${id}">I have posted it</button>`}${p.ai ? `<button class="link" data-go="report-${id}">Report AI content</button>` : ''}<button class="link" style="color:var(--bad)" data-act="drop" data-id="${id}">Delete video</button></section>`;
+    return `<section class="page">${head('Your video', 'posts')}<video class="view" controls playsinline preload="metadata" ${p.thumb ? `poster="${p.thumb}"` : ''} id="view"></video><form data-form="post" data-id="${id}">${field('title', 'Title', 'maxlength="100" required', p.title)}<label for="caption">Caption<textarea class="in" id="caption" name="caption" rows="3" maxlength="2200">${esc(p.caption)}</textarea></label>${field('at', 'Date and time', 'type="datetime-local"', p.at ? localInput(p.at) : '')}<fieldset style="border:0;padding:0;margin:0"><legend style="font-weight:600;font-size:15px">Post to</legend><div class="two" style="margin-top:8px">${PLACES.map(x => `<button type="button" class="chip" data-place aria-pressed="${!!p.places?.includes(x)}">${x}</button>`).join('')}</div></fieldset>${p.ai ? '<p class="dim small">Made with AI. Turn on the AI label when you post, if the app asks.</p>' : ''}<label id="kids" class="opt" style="width:100%;display:${S.yt && p.places?.includes('YouTube') ? 'flex' : 'none'};gap:12px;align-items:center"><input type="checkbox" name="kids" ${p.kids ? 'checked' : ''}>This video is made for children</label>${p.yt ? '<p>This video is already on YouTube and will publish by itself. To change its time or title there, use YouTube Studio.</p>' : ''}<p class="dim small">${S.yt ? 'YouTube posts by itself. For the others we' : 'We'} remind you at this time. Then tap Share now to post.</p><div class="bar" id="upbar" hidden><div></div></div><p class="err" role="alert"></p><button class="btn">${p.at ? 'Save changes' : 'Schedule'}</button></form><button class="btn line" data-act="share" data-id="${id}">Share now</button>${p.done ? '' : `<button class="link" data-act="done" data-id="${id}">I have posted it</button>`}${p.ai ? `<button class="link" data-go="report-${id}">Report AI content</button>` : ''}<button class="link" style="color:var(--bad)" data-act="drop" data-id="${id}">Delete video</button></section>`;
   },
 };
 
 let cur = '';
-const parent = { signup: 'welcome', login: 'welcome', forgot: 'login', code: 'signup', name: 'settings', remove: 'settings', key: 'settings', post: 'posts', report: 'posts', create: 'home', posts: 'home', settings: 'home' };
+const parent = { signup: 'welcome', login: 'welcome', forgot: 'login', code: 'signup', name: 'settings', remove: 'settings', key: 'settings', post: 'posts', report: 'posts', youtube: 'settings', create: 'home', posts: 'home', settings: 'home' };
 function go(to) { if (S.busy) return; if (location.hash === '#' + to) draw(); else location.hash = to; }
 async function draw() {
   let r = location.hash.slice(1) || 'home';
@@ -126,7 +128,7 @@ const noteId = id => parseInt(id.slice(0, 7), 16);
 async function remind(p) {
   if (!cap?.LocalNotifications) return true;
   const L = cap.LocalNotifications; await L.cancel({ notifications: [{ id: noteId(p.id) }] }).catch(() => {});
-  if (!p.at || p.done || p.at < Date.now()) return true;
+  if (!needsPerson(p) || p.done || p.at < Date.now()) return true;
   if ((await L.requestPermissions()).display !== 'granted') return false;
   await L.schedule({ notifications: [{ id: noteId(p.id), title: 'Time to post', body: p.title, schedule: { at: new Date(p.at).toISOString(), allowWhileIdle: true }, extra: { id: p.id } }] });
   return true;
@@ -170,7 +172,7 @@ async function make(forceText) {
     if (plan.voice === 'eleven') { voice = await makeVoice(await getSecret('eleven'), S.draft); at++; show(); }
     const blob = plan.video === 'gemini' ? await geminiVideo(await getSecret('gemini'), S.draft, opts) : await textVideo(S.draft, voice, opts.secs, p => { const b = $('#bar'); if (b) b.style.width = p * 100 + '%'; });
     at++; show();
-    const id = await addPost(blob, { ai: plan.script !== 'own' || plan.video === 'gemini' || plan.voice === 'eleven', title: S.draft.title, caption: [S.draft.caption, S.draft.hashtags.join(' ')].filter(Boolean).join('\n\n') });
+    const id = await addPost(blob, { aiVideo: plan.video === 'gemini', ai: plan.script !== 'own' || plan.video === 'gemini' || plan.voice === 'eleven', title: S.draft.title, caption: [S.draft.caption, S.draft.hashtags.join(' ')].filter(Boolean).join('\n\n') });
     S.draft = null; f.topic = ''; f.lines = ''; S.busy = false; location.replace('#post-' + id);
   } catch (e) {
     S.busy = false; fail(e);
@@ -178,6 +180,11 @@ async function make(forceText) {
   } finally { lock?.release?.(); }
 }
 
+async function ytToken(ask) {
+  if (!cap?.GoogleAccess) throw new Error('YouTube works only in the Android app.');
+  try { return await cap.GoogleAccess.youtube({ ask }); }
+  catch (e) { throw new Error(e.code === 'CANCELLED' ? 'You did not allow YouTube access.' : 'Could not connect to Google. Please try again.'); }
+}
 const forms = {
   async signup(d) { S.auth = { name: d.name.trim(), email: d.email.trim(), kind: 'signup' }; if (await auth.signUp(S.auth.name, S.auth.email, d.password) === 'done') await enter(S.auth.name, S.auth.email); else go('code'); },
   async login(d) { S.auth = { email: d.email.trim(), kind: 'signup' }; try { const u = await auth.logIn(S.auth.email, d.password); await enter(u.user_metadata?.name, S.auth.email); } catch (e) { if (e.code !== 'email_not_confirmed') throw e; await auth.resend(S.auth.email).catch(() => {}); go('code'); } },
@@ -198,11 +205,25 @@ const forms = {
     if (!at) throw new Error('Please choose a date and time.');
     if (at < Date.now() && at !== p.at) throw new Error('Please choose a time in the future.');
     if (!places.length) throw new Error('Please choose at least one place to post.');
-    Object.assign(p, { title: d.title.trim(), caption: d.caption, at, places, done: false }); await put('posts', p.id, p);
+    if (p.yt && at !== p.at) throw new Error('This video is already on YouTube. Change its time in YouTube Studio.');
+    if (p.yt && !places.includes('YouTube')) places.push('YouTube');
+    Object.assign(p, { title: d.title.trim(), caption: d.caption, at, places, kids: !!d.kids, done: false }); await put('posts', p.id, p);
+    if (S.yt && places.includes('YouTube') && !p.yt && at > Date.now()) {
+      const bar = $('#upbar'); bar.hidden = false; S.busy = true;
+      try {
+        await remind(p);
+        const { token } = await ytToken(true), b = await get('videos', p.id);
+        if (!b) throw new Error('This video is missing from the phone.');
+        p.yt = await upload(token, b, p, n => { bar.firstElementChild.style.width = n * 100 + '%'; }); await put('posts', p.id, p);
+      } catch (e) { throw new Error(e.message + ' Your post is saved and we will remind you.'); }
+      finally { S.busy = false; bar.hidden = true; }
+    }
     toast(await remind(p) ? 'Scheduled for ' + fmt(at) : 'Saved. Turn on notifications to get reminders.'); S.tab = 'soon'; go('posts');
   },
 };
 const acts = {
+  async yton() { await ytToken(true); S.yt = true; await put('kv', 'yt', true); toast('YouTube connected'); go('settings'); },
+  async ytoff() { S.yt = false; await del('kv', 'yt'); go('settings'); },
   own: pickOwn, make: () => { S.draft = null; return make(); }, free: () => make(true), backcreate: () => { S.draft = null; location.replace('#create'); },
   guest() { S.guest = true; S.auth = {}; S.in = true; go('name'); draw(); },
   async resend() { await (S.auth.kind === 'recovery' ? auth.forgot : auth.resend)(S.auth.email); toast('New code sent'); },
@@ -219,7 +240,7 @@ document.addEventListener('click', async e => {
   else if (d.set) { S.form[d.set] = d.v; draw(); }
   else if (d.mode) { S.form.mode = S.form.mode === d.mode ? '' : d.mode; draw(); }
   else if (d.tab) { S.tab = d.tab; draw(); }
-  else if ('place' in d) b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') !== 'true');
+  else if ('place' in d) { b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') !== 'true'); if (S.yt && b.textContent === 'YouTube') $('#kids').style.display = b.getAttribute('aria-pressed') === 'true' ? 'flex' : 'none'; }
   else if (d.act) try { await acts[d.act](b); } catch (x) { fail(x); }
 });
 document.addEventListener('input', e => { const k = e.target.dataset.in; if (k) S.form[k] = e.target.value; });
@@ -237,5 +258,6 @@ const me = await get('kv', 'me');
 S.name = me?.name || ''; S.guest = !!me?.guest; S.auth.email = me?.email || '';
 S.in = !!me && (S.guest ? !auth.ready : await auth.signedIn());
 for (const k of Object.keys(SERVICES)) if (await getSecret(k).catch(() => null)) S.keys[k] = true;
+S.yt = YOUTUBE_ON && !!(await get('kv', 'yt'));
 S.posts = (await all('posts')).sort((a, b) => b.made - a.made);
 draw();
