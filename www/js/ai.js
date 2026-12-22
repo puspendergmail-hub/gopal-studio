@@ -1,0 +1,93 @@
+import { GEMINI_TEXT_MODEL, GEMINI_VIDEO_MODEL, CLAUDE_MODEL, ELEVEN_MODEL } from './config.js';
+
+const G = 'https://generativelanguage.googleapis.com/v1beta';
+const claudeHead = key => ({ 'x-api-key': key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' });
+
+export const SERVICES = {
+  gemini: { name: 'Gemini', does: 'Script and video', url: 'https://aistudio.google.com/apikey', check: k => fetch(G + '/models?pageSize=1', { headers: { 'x-goog-api-key': k } }) },
+  claude: { name: 'Claude', does: 'Script and captions', url: 'https://platform.claude.com/settings/keys', check: k => fetch('https://api.anthropic.com/v1/models?limit=1', { headers: claudeHead(k) }) },
+  eleven: { name: 'ElevenLabs', does: 'Voice', url: 'https://elevenlabs.io/app/settings/api-keys', check: k => fetch('https://api.elevenlabs.io/v1/voices', { headers: { 'xi-api-key': k } }) },
+};
+
+async function ok(p, who) {
+  let r;
+  try { r = await p; } catch { throw new Error(`Could not reach ${who}. Please check your internet.`); }
+  if (r.ok) return r;
+  const j = await r.json().catch(() => ({}));
+  const why = j.error?.message || j.detail?.message || '';
+  if (r.status === 401 || (r.status === 400 && /api key/i.test(why))) throw new Error(`${who} did not accept your key. Please add it again.`);
+  if (r.status === 429) throw new Error(`Your ${who} limit is used up. Try later, or turn on billing at ${who}.`);
+  throw new Error(`${who} said: ${why || 'error ' + r.status}`);
+}
+export const checkKey = (id, key) => ok(SERVICES[id].check(key), SERVICES[id].name);
+
+export function scriptPrompt({ topic, lang, secs, style }) {
+  const n = { 10: 3, 15: 4, 30: 6, 60: 10 }[secs];
+  return `Write a ${secs}-second vertical social video.
+Topic: ${topic}
+Language: ${lang}
+Style: ${style}
+Reply with JSON only, no other text:
+{"title":"max 6 words","caption":"1-2 short sentences","hashtags":["3 to 5 tags without #"],"scenes":[{"show":"on-screen text, max 8 words","say":"what the voice says"}]}
+Use exactly ${n} scenes. All the "say" text together must be about ${Math.round(secs * 2.2)} words. Do not invent facts, prices or health claims.`;
+}
+export function parseScript(text) {
+  const a = text.indexOf('{'), b = text.lastIndexOf('}');
+  let j;
+  try { j = JSON.parse(text.slice(a, b + 1)); } catch { throw new Error('The script came back incomplete. Please try again.'); }
+  const scenes = (Array.isArray(j.scenes) ? j.scenes : []).map(s => ({ show: String(s?.show || s?.say || '').trim(), say: String(s?.say || s?.show || '').trim() })).filter(s => s.show);
+  if (!scenes.length) throw new Error('The script came back empty. Please try again.');
+  return {
+    title: String(j.title || 'My video').slice(0, 80),
+    caption: String(j.caption || ''),
+    hashtags: (Array.isArray(j.hashtags) ? j.hashtags : []).map(h => '#' + String(h).replace(/[#\s]/g, '')).filter(h => h.length > 1).slice(0, 8),
+    scenes,
+  };
+}
+export async function writeScript(who, key, opts) {
+  const prompt = scriptPrompt(opts);
+  if (who === 'claude') {
+    const r = await ok(fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST', headers: { ...claudeHead(key), 'Content-Type': 'application/json' },
+      body: JSON.stringify({ model: CLAUDE_MODEL, max_tokens: 3000, messages: [{ role: 'user', content: prompt }] }),
+    }), 'Claude');
+    return parseScript((await r.json()).content.filter(c => c.type === 'text').map(c => c.text).join(''));
+  }
+  const r = await ok(fetch(`${G}/models/${GEMINI_TEXT_MODEL}:generateContent`, {
+    method: 'POST', headers: { 'x-goog-api-key': key, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: { responseMimeType: 'application/json' } }),
+  }), 'Gemini');
+  const j = await r.json();
+  return parseScript((j.candidates?.[0]?.content?.parts || []).filter(p => !p.thought).map(p => p.text || '').join(''));
+}
+// Lines the person typed themselves: one line, one scene.
+export function ownScript(topic, lines) {
+  const scenes = lines.split('\n').map(s => s.trim()).filter(Boolean).slice(0, 12).map(s => ({ show: s, say: s }));
+  return { title: topic.slice(0, 80) || scenes[0]?.show || 'My video', caption: topic, hashtags: [], scenes };
+}
+export async function makeVoice(key, script) {
+  const head = { 'xi-api-key': key };
+  const v = (await (await ok(fetch('https://api.elevenlabs.io/v1/voices', { headers: head }), 'ElevenLabs')).json()).voices?.[0];
+  if (!v) throw new Error('No voice found in your ElevenLabs account.');
+  const r = await ok(fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(v.voice_id)}`, {
+    method: 'POST', headers: { ...head, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ text: script.scenes.map(s => s.say).join('\n\n'), model_id: ELEVEN_MODEL }),
+  }), 'ElevenLabs');
+  return r.arrayBuffer();
+}
+export function findVideo(j) {
+  return (j.steps || []).filter(s => s.type === 'model_output').flatMap(s => s.content || []).find(c => c.type === 'video' && c.data);
+}
+export async function geminiVideo(key, script, { style, lang }) {
+  const r = await ok(fetch(G + '/interactions', {
+    method: 'POST', headers: { 'x-goog-api-key': key, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      model: GEMINI_VIDEO_MODEL,
+      input: `A 10-second vertical video, ${style} style. ${script.title}. ${script.scenes.map(s => s.show).join('. ')}. Any speech is in ${lang}.`,
+      response_format: { type: 'video', aspect_ratio: '9:16', resolution: '720p' },
+    }),
+  }), 'Gemini');
+  const v = findVideo(await r.json());
+  if (!v) throw new Error('Gemini did not return a video. It may have refused this topic.');
+  return (await fetch(`data:${v.mime_type || 'video/mp4'};base64,${v.data}`)).blob();
+}

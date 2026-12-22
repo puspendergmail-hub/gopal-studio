@@ -1,0 +1,23 @@
+{
+  "name": "gopal-studio",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Schedule and post videos to Instagram, Facebook and YouTube",
+  "scripts": {
+    "start": "python3 -m http.server 8080 --directory www",
+    "test": "node --test tests/*.test.mjs",
+    "android": "cap add android && capacitor-assets generate --android && cap sync android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^8.0.0",
+    "@capacitor/app": "^8.0.0",
+    "@capacitor/core": "^8.0.0",
+    "@capacitor/filesystem": "^8.0.0",
+    "@capacitor/local-notifications": "^8.0.0",
+    "@capacitor/share": "^8.0.0"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "^3.0.5",
+    "@capacitor/cli": "^8.0.0"
+  }
+}
