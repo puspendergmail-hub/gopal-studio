@@ -2,7 +2,7 @@
   "name": "gopal-studio",
   "version": "0.1.0",
   "private": true,
-  "description": "Schedule and post videos to Instagram, Facebook and YouTube",
+  "description": "Schedule and post videos to Instagram and YouTube",
   "scripts": {
     "start": "python3 -m http.server 8080 --directory www",
     "test": "node --test tests/*.test.mjs",

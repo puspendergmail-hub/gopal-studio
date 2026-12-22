@@ -9,7 +9,7 @@ import { needsPerson, isDue, fmt, localInput, autoPlan } from './logic.js';
 const $ = s => document.querySelector(s), app = $('#app');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const cap = window.Capacitor?.isNativePlatform?.() ? window.Capacitor.Plugins : null;
-const PLACES = ['Instagram', 'Facebook', 'YouTube', 'Snapchat'];
+const PLACES = ['Instagram', 'YouTube', 'Snapchat'];
 
 const S = { name: '', keys: {}, posts: [], tab: 'soon', auth: {}, urls: [], busy: false,
   form: { topic: '', lang: 'Hindi', secs: 15, style: 'Fun', mode: '', script: '', voice: 'none', video: 'text', lines: '' }, draft: null };
