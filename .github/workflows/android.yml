@@ -19,6 +19,13 @@ jobs:
       - run: npm run android
       - name: Check that the Android code compiles
         run: cd android && ./gradlew :app:compileDebugJavaWithJavac --no-daemon
+      - name: Use our own test signing key (Google knows its SHA-1)
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          KEY: ${{ secrets.TEST_KEYSTORE }}
+        run: |
+          test -n "$KEY" || { echo "::error::Add the TEST_KEYSTORE secret first (docs/YOUTUBE-SETUP.md)"; exit 1; }
+          mkdir -p ~/.android && echo "$KEY" | base64 -d > ~/.android/debug.keystore
       - name: Build test APK
         if: github.event_name == 'workflow_dispatch'
         run: cd android && ./gradlew assembleDebug --no-daemon

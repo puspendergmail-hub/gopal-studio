@@ -8,7 +8,7 @@ Make short videos and schedule them for Instagram, Facebook, YouTube and Snapcha
 - Script by Gemini, Claude or yourself; voice by ElevenLabs; video by Gemini (paid) or free moving text made on the phone
 - Choose the apps yourself, or use Auto
 - Schedule, get a reminder, and share with one tap
-- YouTube scheduled upload without a server (off until [YouTube setup](docs/YOUTUBE-SETUP.md))
+- YouTube scheduled upload without a server (see [YouTube setup](docs/YOUTUBE-SETUP.md))
 
 ## Not built yet
 - Automatic posting to Instagram, Facebook and Snapchat (needs a small server and approved developer apps)
