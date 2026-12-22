@@ -4,14 +4,14 @@ import { SERVICES, checkKey, writeScript, ownScript, makeVoice, geminiVideo } fr
 import { textVideo } from './render.js';
 import { GEMINI_VIDEO_USD_PER_SEC, POLICY_URL, REPORT_FORM_ID, REPORT_FIELD, YOUTUBE_ON } from './config.js';
 import { upload } from './youtube.js';
-import { needsPerson, isDue, fmt, localInput, autoPlan } from './logic.js';
+import { needsPerson, isDue, fmt, autoPlan, month, fullText } from './logic.js';
 
 const $ = s => document.querySelector(s), app = $('#app');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const cap = window.Capacitor?.isNativePlatform?.() ? window.Capacitor.Plugins : null;
 const PLACES = ['Instagram', 'Facebook', 'YouTube', 'Snapchat'];
 
-const S = { name: '', keys: {}, posts: [], tab: 'soon', auth: {}, urls: [], busy: false,
+const S = { sch: null, name: '', keys: {}, posts: [], tab: 'soon', auth: {}, urls: [], busy: false,
   form: { topic: '', lang: 'Hindi', secs: 15, style: 'Fun', mode: '', script: '', voice: 'none', video: 'text', lines: '' }, draft: null };
 
 const I = (p, s = 24) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
@@ -20,14 +20,18 @@ const ic = {
   film: I('<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M10 9l5 3-5 3z"/>'), gear: I('<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>'),
   up: I('<path d="M12 16V5M7 9l5-5 5 5M5 19h14"/>'), clock: I('<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>'), tick: I('<path d="M5 12l5 5 9-10"/>', 20),
 };
-const EYE = `<svg class="eye" viewBox="0 0 270 330" aria-hidden="true"><g fill="none" stroke="#2FA35F" stroke-width="7" stroke-linecap="round"><path d="M135 325C20 270 0 120 60 12M135 325C60 260 30 150 92 4M135 325c115-55 135-205 75-313M135 325c75-65 105-175 43-321"/></g><path d="M135 312C40 250 42 90 135 16c93 74 91 234 0 296z" fill="#1F8A4C"/><path d="M135 288c-70-46-66-164 0-214 66 50 70 168 0 214z" fill="#E3A21A"/><circle cx="135" cy="190" r="52" fill="#1677D2"/><path d="M135 226c-30-16-38-34-32-48 6-13 24-13 32 0 8-13 26-13 32 0 6 14-2 32-32 48z" fill="#0B1E6B"/></svg>`;
+ic.right = I('<path d="M9 5l7 7-7 7"/>', 22); ic.plus = I('<path d="M12 6v12M6 12h12"/>', 20); ic.grid = I('<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M12 4v16M4 12h16"/>');
+ic.cog = I('<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/>');
+ic.lock = I('<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>', 18); ic.cal = I('<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M8 3v4M16 3v4"/>');
+const ART = `<svg class="art" viewBox="0 0 210 170" fill="none" aria-hidden="true"><g stroke="#FF8A00" stroke-width="7" stroke-linecap="round"><path d="M20 60l22 12M12 92h24M38 30l14 20M172 50l18-14M178 80l24 6M160 28l6-20"/></g><g transform="rotate(-13 105 90)"><rect x="66" y="24" width="82" height="132" rx="16" fill="#fff" stroke="#28268F" stroke-width="8"/><path d="M94 68l34 22-34 22z" fill="#28268F" stroke="#28268F" stroke-width="6" stroke-linejoin="round"/></g></svg>`;
+const WAND = `<svg class="wand" viewBox="0 0 170 110" fill="none" aria-hidden="true"><path d="M30 98a26 26 0 0 1-4-51 38 38 0 0 1 70-16 30 30 0 0 1 42 24 22 22 0 0 1 2 43z" fill="#E9E8FB"/><path d="M52 92l46-46" stroke="#28268F" stroke-width="13" stroke-linecap="round"/><path d="M98 46l10-10" stroke="#FFE3B8" stroke-width="13" stroke-linecap="round"/><path d="M122 10l4 10 10 4-10 4-4 10-4-10-10-4 10-4zM84 10l3 7 7 3-7 3-3 7-3-7-7-3 7-3zM138 52l3 7 7 3-7 3-3 7-3-7-7-3 7-3z" fill="#FF8A00"/></svg>`;
 
 const head = (t, to) => `<div class="head"><button class="icon" data-go="${to}" aria-label="Back">${ic.back}</button><h1>${esc(t)}</h1></div>`;
-const nav = a => `<nav aria-label="Main">${[['home', 'Home', ic.home], ['create', 'Create', ic.spark], ['posts', 'Posts', ic.film], ['settings', 'Settings', ic.gear]].map(([k, t, i]) => `<button data-go="${k}" ${k === a ? 'aria-current="page"' : ''}>${i}${t}</button>`).join('')}</nav>`;
+const nav = a => `<nav aria-label="Main">${[['home', 'Home', ic.home], ['create', 'Create', `<span class="plus">${ic.plus}</span>`], ['posts', 'Posts', ic.grid], ['settings', 'Settings', ic.cog]].map(([k, t, i]) => `<button data-go="${k}" ${k === a ? 'aria-current="page"' : ''}>${i}${t}</button>`).join('')}</nav>`;
 const chips = (k, xs) => `<div class="chips">${xs.map(([v, t]) => `<button type="button" class="chip" data-set="${k}" data-v="${v}" aria-pressed="${String(S.form[k]) === String(v)}">${t}</button>`).join('')}</div>`;
 const opt = (k, v, t, sub, need) => { const lock = need && !S.keys[need]; return `<button type="button" class="opt" ${lock ? `data-go="key-${need}"` : `data-set="${k}" data-v="${v}"`} aria-pressed="${!lock && S.form[k] === v}">${t}<small>${lock ? 'Tap to add key' : sub}</small></button>`; };
 const thumb = (p, c = '') => p.thumb ? `<img class="thumb ${c}" src="${p.thumb}" alt="">` : `<div class="thumb ${c}"></div>`;
-const state = p => p.yt && !needsPerson(p) && !p.done ? (isDue(p) ? 'YouTube was set to publish this' : fmt(p.at)) : p.done ? 'Posted' : p.at ? (isDue(p) ? 'Time to post' : fmt(p.at)) : 'Not scheduled';
+const state = p => p.yt && !needsPerson(p) && !p.done ? (isDue(p) ? 'YouTube was set to publish this' : fmt(p.at)) : p.done ? 'Posted' : p.fail ? 'Not uploaded to YouTube' : p.at ? (isDue(p) ? 'Time to post' : fmt(p.at)) : 'Not scheduled';
 
 function toast(t) { const e = $('#toast'); e.textContent = t; e.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('show'), 3200); }
 const field = (id, label, attrs, val = '') => `<label for="${id}">${label}<input class="in" id="${id}" name="${id}" value="${esc(val)}" ${attrs}></label>`;
@@ -36,7 +40,7 @@ const REASONS = ['Sexual or violent', 'Hate or bullying', 'Harmful to children',
 const authNote = () => auth.ready ? '' : `<div class="empty"><b>Login is not switched on yet</b><span class="dim">The code email needs a one-time setup. You can test the app without an account.</span></div><button type="button" class="btn line" data-act="guest">Test without account</button>`;
 
 const pages = {
-  welcome: () => `<section class="page welcome"><img src="img/logo.webp" alt="Gopal Studio"><h1>Make videos. Post on time.</h1><p class="dim">Type a topic or add your own video, then choose when it goes out.</p><div class="end two" style="grid-template-columns:1fr">${auth.ready ? '<button class="btn" data-go="signup">Create account</button><button class="btn line" data-go="login">Log in</button>' : '<button class="btn" data-act="guest">Get started</button>'}${agree}</div></section>`,
+  welcome: () => `<section class="page welcome"><div class="hill"></div><div><img src="img/logo.webp" alt="Gopal Studio"><h1>Create videos and post on time</h1></div>${ART}<div class="end">${auth.ready ? '<button class="btn" data-go="signup">Create account</button><button class="btn line" data-go="login">Log in</button>' : '<button class="btn" data-act="guest">Get started</button>'}${agree}</div></section>`,
   signup: () => `<section class="page">${head('Create account', 'welcome')}<form data-form="signup">${field('name', 'Your name', 'required maxlength="40" autocomplete="name"', S.auth.name)}${field('email', 'Gmail', 'type="email" required autocomplete="email" inputmode="email"', S.auth.email)}${field('password', 'Make a password', 'type="password" required minlength="8" autocomplete="new-password"')}<p class="dim small">At least 8 characters. Do not use your Gmail password.</p><p class="err" role="alert"></p><button class="btn" ${auth.ready ? '' : 'disabled'}>Send code</button></form>${authNote()}</section>`,
   login: () => `<section class="page">${head('Log in', 'welcome')}<form data-form="login">${field('email', 'Gmail', 'type="email" required autocomplete="email" inputmode="email"', S.auth.email)}${field('password', 'Password', 'type="password" required autocomplete="current-password"')}<p class="err" role="alert"></p><button class="btn" ${auth.ready ? '' : 'disabled'}>Log in</button></form>${auth.ready ? '<button class="link" data-go="forgot">Forgot password?</button>' : authNote()}</section>`,
   forgot: () => `<section class="page">${head('Forgot password', 'login')}<p class="dim">We will email you a code.</p><form data-form="forgot">${field('email', 'Gmail', 'type="email" required autocomplete="email"', S.auth.email)}<p class="err" role="alert"></p><button class="btn">Send code</button></form></section>`,
@@ -45,18 +49,22 @@ const pages = {
 
   home() {
     const next = S.posts.filter(p => p.at && !p.done).sort((a, b) => a.at - b.at)[0];
-    return `<section class="page tabs"><div class="hero">${EYE}<p class="hi">Namaste, ${esc(S.name)}</p><h1>What will you post today?</h1><div class="acts"><button class="btn" data-go="create">${ic.spark}Create video</button><button class="btn alt" data-act="own">${ic.up}Add mine</button></div></div>
-    ${next ? `<button class="next" data-go="post-${next.id}">${ic.clock}<span class="t"><span class="small">${isDue(next) ? 'Time to post' : 'Next post'}</span><b>${esc(next.title)}</b><span class="small">${fmt(next.at)}</span></span></button>` : ''}
-    <div><h2>Your videos</h2></div>${S.posts.length ? `<div class="reel">${S.posts.slice(0, 12).map(p => `<button data-go="post-${p.id}">${thumb(p)}<span>${esc(p.title)}</span></button>`).join('')}</div>` : `<div class="empty"><b>No videos yet</b><span class="dim">Create one from a topic, or add one you made in Flow, Canva or any other app.</span></div>`}</section>${nav('home')}`;
+    return `<section class="page tabs"><div class="top"><div><h1 class="hi">Hello, ${esc(S.name)}!</h1><p class="dim">Turn your ideas into short videos.</p></div><button class="icon" data-go="settings" aria-label="Settings">${ic.cog}</button></div>
+    <button class="btn big" data-go="create">${ic.spark}Create video</button>
+    ${next ? `<button class="next" data-go="post-${next.id}">${ic.cal}<span class="t"><span class="small">${isDue(next) ? 'Time to post' : 'Next scheduled post'}</span><b>${fmt(next.at)}</b><span class="small">${esc(next.title)}</span></span>${ic.right}</button>` : ''}
+    <button class="next own" data-act="own">${ic.up}<span class="t"><b>Add my video</b><span class="small">From your phone</span></span>${ic.right}</button>
+    <div class="bar2"><h2>Recent videos</h2>${S.posts.length ? '<button class="link" data-go="posts">See all</button>' : ''}</div>${S.posts.length ? `<div class="reel">${S.posts.slice(0, 12).map(p => `<button data-go="post-${p.id}">${thumb(p)}<span>${esc(p.title)}</span></button>`).join('')}</div>` : `<div class="empty"><b>No videos yet</b><span class="dim">Create one from a topic, or add one you made in Flow, Canva or any other app.</span></div>`}</section>${nav('home')}`;
   },
   create() {
     const f = S.form, m = f.mode, plan = autoPlan(S.keys), video = m === 'auto' ? plan?.video : f.video, usd = video === 'gemini' ? (10 * GEMINI_VIDEO_USD_PER_SEC).toFixed(2) : 0;
     const who = { gemini: 'Gemini', claude: 'Claude', eleven: 'ElevenLabs', text: 'Moving text (free)', none: 'No voice' };
     const used = m === 'auto' ? plan && [plan.script, plan.video, plan.voice] : m === 'pick' ? [f.script, f.video, f.video === 'text' && f.voice] : null, sent = [...new Set(used || [])].filter(k => SERVICES[k]).map(k => SERVICES[k].name);
-    return `<section class="page tabs"><h1>Create video</h1><div class="big"><label for="topic">Your topic</label><textarea id="topic" data-in="topic" rows="3" maxlength="400" placeholder="How to make masala chai at home">${esc(f.topic)}</textarea></div>
-    <div><h2>Length</h2>${chips('secs', [[15, '15 sec'], [30, '30 sec'], [60, '60 sec']])}</div>
-    <div class="two"><label for="lang">Language<select class="in" id="lang" data-in="lang">${['Hindi', 'English', 'Hinglish', 'Gujarati', 'Marathi', 'Bengali', 'Tamil', 'Telugu'].map(x => `<option ${x === f.lang ? 'selected' : ''}>${x}</option>`).join('')}</select></label><label for="style">Style<select class="in" id="style" data-in="style">${['Fun', 'Calm', 'Teaching', 'Devotional', 'Business', 'Story'].map(x => `<option ${x === f.style ? 'selected' : ''}>${x}</option>`).join('')}</select></label></div>
-    <div style="display:flex;flex-direction:column;gap:12px"><h2>Who makes it?</h2>
+    const sel = (k, t, xs) => `<label for="${k}">${t}<select class="in" id="${k}" data-in="${k}">${xs.map(x => `<option ${x === f[k] ? 'selected' : ''}>${x}</option>`).join('')}</select></label>`;
+    return `<section class="page tabs">${head('Create video', 'home')}<label for="topic">Topic<textarea class="in" id="topic" data-in="topic" rows="2" maxlength="400" placeholder="How to make masala chai at home">${esc(f.topic)}</textarea></label>
+    ${sel('lang', 'Language', ['Hindi', 'English', 'Hinglish', 'Gujarati', 'Marathi', 'Bengali', 'Tamil', 'Telugu'])}
+    <div><h3>Length</h3>${chips('secs', [[15, '15s'], [30, '30s'], [60, '60s']])}</div>
+    ${sel('style', 'Style', ['Fun', 'Modern', 'Calm', 'Teaching', 'Devotional', 'Business', 'Story'])}
+    <div style="display:flex;flex-direction:column;gap:10px"><h3>Who makes it?</h3>
     <div class="mode ${m === 'pick' ? 'on' : m ? 'off' : ''}"><button type="button" data-mode="pick" aria-pressed="${m === 'pick'}" ${m === 'auto' ? 'disabled' : ''}><span class="t"><b>I will choose the apps</b><span class="dim small">Pick one for each step</span></span><span class="sw"></span></button>
     ${m === 'pick' ? `<div class="body"><div><h3 class="small">Script</h3><div class="opts">${opt('script', 'gemini', 'Gemini', 'Writes it', 'gemini')}${opt('script', 'claude', 'Claude', 'Writes it', 'claude')}${opt('script', 'own', 'Myself', 'Free')}</div></div>
       ${f.script === 'own' ? `<label for="lines">Your lines, one per scene<textarea class="in" id="lines" data-in="lines" rows="4">${esc(f.lines)}</textarea></label>` : ''}
@@ -65,15 +73,15 @@ const pages = {
     <div class="mode ${m === 'auto' ? 'on' : m ? 'off' : ''}"><button type="button" data-mode="auto" aria-pressed="${m === 'auto'}" ${m === 'pick' ? 'disabled' : ''}><span class="t"><b>Auto</b><span class="dim small">The app picks from the keys you added</span></span><span class="sw"></span></button>
     ${m === 'auto' ? `<div class="body">${plan ? `<p>Script: ${who[plan.script]}<br>Video: ${who[plan.video]}${plan.video === 'text' ? `<br>Voice: ${who[plan.voice]}` : ''}</p>` : '<p>Auto needs a Gemini or Claude key.</p><button type="button" class="btn sm line" data-go="settings">Add a key</button>'}</div>` : ''}</div>
     ${m ? `<p class="dim small">Turn this off to use the other one.</p>` : ''}</div>
-    ${sent.length ? `<p class="dim small">Your topic and script will be sent to ${sent.join(' and ')}.</p>` : ''}${usd ? `<p>Gemini will charge your account about $${usd} for this video.</p>` : ''}<p class="err" role="alert"></p><button class="btn" data-act="make" ${!m || (m === 'auto' && !plan) ? 'disabled' : ''}>${ic.spark}Make video</button></section>${nav('create')}`;
+    ${m && (m === 'pick' || plan) ? `<div class="cost"><span class="small">Estimated AI cost</span><b>${usd ? 'About $' + usd : sent.length ? 'Small charge' : 'Free'}</b>${sent.length ? `<span class="small">Charged by ${sent.join(' and ')}. Your topic and script will be sent to ${sent.length > 1 ? 'them' : sent[0]}.</span>` : ''}</div>` : ''}<p class="err" role="alert"></p><button class="btn" data-act="make" ${!m || (m === 'auto' && !plan) ? 'disabled' : ''}>Generate</button></section>${nav('create')}`;
   },
-  making: () => `<section class="page"><h1>Making your video</h1><div id="steps" style="display:flex;flex-direction:column;gap:18px"></div><div class="bar"><div id="bar"></div></div><p class="dim">Keep the app open until this finishes.</p><p class="err" role="alert"></p><div class="end" id="after"></div></section>`,
+  making: () => `<section class="page"><div class="head"><h1>Generating...</h1></div><div id="steps"></div>${WAND}<div class="bar"><div id="bar"></div></div><p class="dim" style="text-align:center">Keep the app open until this finishes.</p><p class="err" role="alert"></p><div class="end" id="after" style="display:grid;gap:10px"></div></section>`,
   posts() {
-    const T = { soon: ['Scheduled', p => p.at && !p.done], draft: ['Not set', p => !p.at && !p.done], done: ['Posted', p => p.done] }, list = S.posts.filter(T[S.tab][1]);
-    return `<section class="page tabs"><h1>My posts</h1><div class="chips" style="margin:0">${Object.entries(T).map(([k, [t]]) => `<button class="chip" data-tab="${k}" aria-pressed="${S.tab === k}">${t}</button>`).join('')}</div><div>${list.map(p => `<button class="row" style="width:100%;text-align:left" data-go="post-${p.id}">${thumb(p, 's')}<span class="t"><b>${esc(p.title)}</b><span class="dim small">${state(p)}${p.places?.length ? '<br>' + esc(p.places.join(', ')) : ''}</span></span></button>`).join('') || '<div class="empty"><b>Nothing here</b><span class="dim">Videos will show here once you add them.</span></div>'}</div></section>${nav('posts')}`;
+    const T = { soon: ['Scheduled', p => p.at && !p.done && !p.fail], done: ['Posted', p => p.done], fail: ['Failed', p => p.fail && !p.done], draft: ['Drafts', p => !p.at && !p.done] }, list = S.posts.filter(T[S.tab][1]);
+    return `<section class="page tabs">${head('My posts', 'home')}<div class="chips roll">${Object.entries(T).map(([k, [t]]) => `<button class="chip" data-tab="${k}" aria-pressed="${S.tab === k}">${t}</button>`).join('')}</div><div>${list.map(p => `<div class="row"><button class="t" data-go="post-${p.id}">${thumb(p, 's')}<span class="t"><b>${esc(p.title)}</b><span class="small" ${p.fail && !p.done ? 'style="color:var(--bad)"' : ''}>${state(p)}</span>${p.places?.length ? `<span class="dim small"><br>${esc(p.places.join(', '))}</span>` : ''}</span></button>${p.fail && !p.done ? `<button class="retry" data-go="sched-${p.id}">Retry</button>` : ic.right}</div>`).join('') || '<div class="empty"><b>Nothing here</b><span class="dim">Your videos will show here.</span></div>'}</div></section>${nav('posts')}`;
   },
-  settings: () => `<section class="page tabs"><h1>Settings</h1><div><h2>AI apps</h2>${Object.entries(SERVICES).map(([k, s]) => `<div class="row"><span class="mark">${s.name[0]}</span><span class="t"><b>${s.name}</b><span class="dim small">${s.does}</span></span><button class="btn sm ${S.keys[k] ? 'line' : ''}" data-go="key-${k}">${S.keys[k] ? 'Connected' : 'Add key'}</button></div>`).join('')}</div>
-    <div><h2>Post to</h2><p class="dim small">${YOUTUBE_ON ? 'YouTube can post by itself once connected. For the others,' : 'At the time you choose,'} the app reminds you and you share the video with one tap.</p>${PLACES.map(p => `<div class="row"><span class="mark b">${p[0]}</span><b class="t">${p}</b>${p === 'YouTube' && YOUTUBE_ON ? `<button class="btn sm ${S.yt ? 'line' : ''}" data-go="youtube">${S.yt ? 'Connected' : 'Connect'}</button>` : '<span class="dim small">Reminder</span>'}</div>`).join('')}</div>
+  settings: () => `<section class="page tabs">${head('Settings', 'home')}<div><h2>AI apps</h2>${Object.entries(SERVICES).map(([k, s]) => `<div class="row"><span class="mark">${s.name[0]}</span><span class="t"><b>${s.name}</b><span class="dim small">${s.does}</span></span><button class="btn sm ${S.keys[k] ? 'on' : 'line'}" data-go="key-${k}">${S.keys[k] ? 'Connected' : 'Connect'}</button></div>`).join('')}<p class="lock small">${ic.lock}Your keys are encrypted</p></div>
+    <div><h2>Post to</h2><p class="dim small">${YOUTUBE_ON ? 'YouTube can post by itself once connected. For the others,' : 'At the time you choose,'} the app reminds you and you share the video with one tap.</p>${PLACES.map(p => `<div class="row"><span class="mark b">${p[0]}</span><b class="t">${p}</b>${p === 'YouTube' && YOUTUBE_ON ? `<button class="btn sm ${S.yt ? 'on' : 'line'}" data-go="youtube">${S.yt ? 'Connected' : 'Connect'}</button>` : '<span class="dim small">Reminder</span>'}</div>`).join('')}</div>
     <div><h2>About</h2><div class="row"><a class="t" href="${POLICY_URL}privacy.html" target="_blank" rel="noopener">Privacy Policy</a></div><div class="row"><a class="t" href="${POLICY_URL}terms.html" target="_blank" rel="noopener">Terms</a></div></div>
     <div><h2>${S.guest ? 'You' : 'Account'}</h2><div class="row"><span class="t"><b>${esc(S.name)}</b><span class="dim small">${esc(S.auth.email || 'Saved only on this phone')}</span></span><button class="btn sm line" data-go="name">Edit name</button></div>${S.guest ? '' : '<button class="btn line" data-act="logout">Log out</button>'}<button class="link" style="color:var(--bad)" data-go="remove">${S.guest ? 'Delete everything on this phone' : 'Delete account'}</button></div></section>${nav('settings')}`,
   report: id => `<section class="page">${head('Report AI content', 'post-' + id)}<p class="dim">What is wrong with this video?</p>${REPORT_FORM_ID ? '' : '<div class="empty"><b>Reports are not switched on yet</b><span class="dim">This is a test version of the app.</span></div>'}<form data-form="report" data-id="${id}"><div class="opts" style="margin:0">${REASONS.map((r, i) => `<label class="opt" style="width:100%;display:flex;gap:12px;align-items:center"><input type="radio" name="why" value="${r}" required ${i ? '' : 'checked'}>${r}</label>`).join('')}</div><label for="note">Tell us more (optional)<textarea class="in" id="note" name="note" rows="3" maxlength="500"></textarea></label><p class="dim small">We receive your reason, your note and the video title. The video itself stays on your phone.</p><p class="err" role="alert"></p><button class="btn" ${REPORT_FORM_ID ? '' : 'disabled'}>Send report</button></form></section>`,
@@ -85,12 +93,20 @@ const pages = {
   },
   post(id) {
     const p = S.posts.find(x => x.id === id); if (!p) return pages.posts();
-    return `<section class="page">${head('Your video', 'posts')}<video class="view" controls playsinline preload="metadata" ${p.thumb ? `poster="${p.thumb}"` : ''} id="view"></video><form data-form="post" data-id="${id}">${field('title', 'Title', 'maxlength="100" required', p.title)}<label for="caption">Caption<textarea class="in" id="caption" name="caption" rows="3" maxlength="2200">${esc(p.caption)}</textarea></label>${field('at', 'Date and time', 'type="datetime-local"', p.at ? localInput(p.at) : '')}<fieldset style="border:0;padding:0;margin:0"><legend style="font-weight:600;font-size:15px">Post to</legend><div class="two" style="margin-top:8px">${PLACES.map(x => `<button type="button" class="chip" data-place aria-pressed="${!!p.places?.includes(x)}">${x}</button>`).join('')}</div></fieldset>${p.ai ? '<p class="dim small">Made with AI. Turn on the AI label when you post, if the app asks.</p>' : ''}<label id="kids" class="opt" style="width:100%;display:${S.yt && p.places?.includes('YouTube') ? 'flex' : 'none'};gap:12px;align-items:center"><input type="checkbox" name="kids" ${p.kids ? 'checked' : ''}>This video is made for children</label>${p.yt ? '<p>This video is already on YouTube and will publish by itself. To change its time or title there, use YouTube Studio.</p>' : ''}<p class="dim small">${S.yt ? 'YouTube posts by itself. For the others we' : 'We'} remind you at this time. Then tap Share now to post.</p><div class="bar" id="upbar" hidden><div></div></div><p class="err" role="alert"></p><button class="btn">${p.at ? 'Save changes' : 'Schedule'}</button></form><button class="btn line" data-act="share" data-id="${id}">Share now</button>${p.done ? '' : `<button class="link" data-act="done" data-id="${id}">I have posted it</button>`}${p.ai ? `<button class="link" data-go="report-${id}">Report AI content</button>` : ''}<button class="link" style="color:var(--bad)" data-act="drop" data-id="${id}">Delete video</button></section>`;
+    return `<section class="page">${head('Preview and edit', 'posts')}<video class="view" controls playsinline preload="metadata" ${p.thumb ? `poster="${p.thumb}"` : ''} id="view"></video>${p.at ? `<p class="small" style="text-align:center"><b>${state(p)}</b></p>` : ''}<form data-form="edit" data-id="${id}">${field('title', 'Title', 'maxlength="100" required', p.title)}<div><label for="caption">Caption<textarea class="in" id="caption" name="caption" rows="3" maxlength="2000">${esc(p.caption)}</textarea></label><p class="count" id="count">${p.caption.length}/2000</p></div>${field('tags', 'Hashtags', 'maxlength="200" placeholder="#chai #recipe"', p.tags)}${p.ai ? '<p class="dim small">Made with AI. Turn on the AI label when you post, if the app asks.</p>' : ''}<p class="err" role="alert"></p>${p.form ? `<button type="button" class="btn line" data-act="again" data-id="${id}">Regenerate</button>` : ''}<button class="btn" id="save">Schedule</button></form><button class="btn line" data-act="share" data-id="${id}">Share now</button>${p.done ? '' : `<button class="link" data-act="done" data-id="${id}">I have posted it</button>`}${p.ai ? `<button class="link" data-go="report-${id}">Report AI content</button>` : ''}<button class="link" style="color:var(--bad)" data-act="drop" data-id="${id}">Delete video</button></section>`;
+  },
+  sched(id) {
+    const p = S.posts.find(x => x.id === id); if (!p) return pages.posts();
+    const c = S.sch, { name, blanks, days, past } = month(c.y, c.m), yt = S.yt && c.places.includes('YouTube');
+    return `<section class="page">${head('Schedule', 'post-' + id)}<form data-form="sched" data-id="${id}"><div class="cal"><div class="bar2"><button type="button" class="icon" data-month="-1" aria-label="Previous month" ${past ? 'disabled style="opacity:.35"' : ''}>${ic.back}</button><h2>${name}</h2><button type="button" class="icon" data-month="1" aria-label="Next month">${ic.right}</button></div><div class="days">${['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'].map(d => `<span>${d}</span>`).join('')}${'<i></i>'.repeat(blanks)}${days.map(d => `<button type="button" data-day="${d.n}" aria-pressed="${c.y === c.py && c.m === c.pm && c.d === d.n}" ${d.old ? 'disabled' : ''}>${d.n}</button>`).join('')}</div></div>
+    <label class="time" for="time"><span style="display:flex;gap:8px;align-items:center">${ic.clock}Time</span><input id="time" name="time" type="time" required value="${c.time}" data-time></label>
+    <div><p class="lab">Post to</p><div class="two" style="margin-top:6px">${PLACES.map(x => `<button type="button" class="chip" data-place="${x}" aria-pressed="${c.places.includes(x)}">${x}</button>`).join('')}</div></div>
+    ${yt ? `<label class="opt" style="display:flex;gap:12px;align-items:center"><input type="checkbox" data-kids ${c.kids ? 'checked' : ''}>This video is made for children</label>` : ''}${p.yt ? '<p>This video is already on YouTube and will publish by itself. To change its time or title there, use YouTube Studio.</p>' : ''}<p class="dim small">${S.yt ? 'YouTube posts by itself. For the others we' : 'We'} remind you at this time, and you share the video.</p><div class="bar" id="upbar" hidden><div></div></div><p class="err" role="alert"></p><button class="btn">${p.at ? 'Save changes' : 'Schedule post'}</button></form></section>`;
   },
 };
 
 let cur = '';
-const parent = { signup: 'welcome', login: 'welcome', forgot: 'login', code: 'signup', name: 'settings', remove: 'settings', key: 'settings', post: 'posts', report: 'posts', youtube: 'settings', create: 'home', posts: 'home', settings: 'home' };
+const parent = { signup: 'welcome', login: 'welcome', forgot: 'login', code: 'signup', name: 'settings', remove: 'settings', key: 'settings', post: 'posts', sched: 'posts', report: 'posts', youtube: 'settings', create: 'home', posts: 'home', settings: 'home' };
 function go(to) { if (S.busy) return; if (location.hash === '#' + to) draw(); else location.hash = to; }
 async function draw() {
   let r = location.hash.slice(1) || 'home';
@@ -101,9 +117,20 @@ async function draw() {
   if (r === 'making' && !S.busy) r = 'create';
   const [, k, a] = r.match(/^(\w+)(?:-(.+))?$/) || [], keep = r === cur ? scrollY : 0;
   S.urls.forEach(URL.revokeObjectURL); S.urls = [];
+  if (k !== 'sched') S.sch = null; else if (S.sch?.id !== a) openSched(a);
   app.innerHTML = (Object.hasOwn(pages, k) && (k !== 'key' || Object.hasOwn(SERVICES, a)) ? pages[k] : pages.home).call(pages, a);
   cur = r; scrollTo(0, keep);
   if (k === 'post') { const b = await get('videos', a), v = $('#view'); if (b && v) { const u = URL.createObjectURL(b); S.urls.push(u); v.src = u; } }
+}
+function openSched(id) {
+  const p = S.posts.find(x => x.id === id); if (!p) return;
+  const t = new Date(p.at && p.at > Date.now() ? p.at : new Date().setHours(19, 0, 0, 0) + 864e5), y = t.getFullYear(), m = t.getMonth();
+  S.sch = { id, y, m, py: y, pm: m, d: t.getDate(), time: t.toTimeString().slice(0, 5), places: [...(p.places || [])], kids: !!p.kids };
+}
+// Keeps what is typed on the edit page, whichever button is pressed.
+async function saveEdit() {
+  const f = $('[data-form=edit]'), p = f && S.posts.find(x => x.id === f.dataset.id); if (!p) return;
+  const d = Object.fromEntries(new FormData(f)); Object.assign(p, { title: d.title.trim() || p.title, caption: d.caption, tags: d.tags.trim() }); await put('posts', p.id, p);
 }
 const fail = e => { const x = $('.err'); if (x) { x.textContent = e.message || 'Something went wrong.'; x.scrollIntoView({ block: 'center' }); } else toast(e.message); };
 async function enter(name, email) { S.in = true; S.name = name || S.name; S.auth.email = email || ''; await put('kv', 'me', { name: S.name, email, guest: S.guest }); go('home'); }
@@ -147,7 +174,7 @@ async function share(p) {
       await cap.Filesystem[i ? 'appendFile' : 'writeFile']({ path: name, data, directory: 'CACHE' });
     }
     const { uri } = await cap.Filesystem.getUri({ path: name, directory: 'CACHE' });
-    await cap.Share.share({ title: p.title, text: p.caption, files: [uri] }).catch(e => { if (!/cancel/i.test(e.message)) throw e; });
+    await cap.Share.share({ title: p.title, text: fullText(p), files: [uri] }).catch(e => { if (!/cancel/i.test(e.message)) throw e; });
   } else {
     const u = URL.createObjectURL(b); Object.assign(document.createElement('a'), { href: u, download: name }).click(); setTimeout(() => URL.revokeObjectURL(u), 5000); toast('Video saved to downloads');
   }
@@ -165,7 +192,7 @@ async function make(forceText) {
     if (!plan.script) return fail(new Error('Please choose who writes the script.'));
     if (plan.script === 'own' && !f.lines.trim()) return fail(new Error('Please write at least one line.'));
   }
-  const steps = ['Script', ...(plan.voice === 'eleven' ? ['Voice'] : []), 'Video']; let at = 0;
+  const steps = ['Script', ...(plan.voice === 'eleven' ? ['Voice'] : []), 'Video', 'Final edit']; let at = 0;
   const show = () => { $('#steps').innerHTML = steps.map((s, i) => `<div class="step ${i < at ? 'done' : i === at ? 'now' : ''}"><i>${i < at ? ic.tick : i + 1}</i><b style="font-weight:600">${s}</b></div>`).join(''); };
   go('making'); S.busy = true; await draw(); show();
   let lock; try { lock = await navigator.wakeLock?.request('screen'); } catch {}
@@ -176,11 +203,11 @@ async function make(forceText) {
     if (plan.voice === 'eleven') { voice = await makeVoice(await getSecret('eleven'), S.draft); at++; show(); }
     const blob = plan.video === 'gemini' ? await geminiVideo(await getSecret('gemini'), S.draft, opts) : await textVideo(S.draft, voice, opts.secs, p => { const b = $('#bar'); if (b) b.style.width = p * 100 + '%'; });
     at++; show();
-    const id = await addPost(blob, { aiVideo: plan.video === 'gemini', ai: plan.script !== 'own' || plan.video === 'gemini' || plan.voice === 'eleven', title: S.draft.title, caption: [S.draft.caption, S.draft.hashtags.join(' ')].filter(Boolean).join('\n\n') });
+    const id = await addPost(blob, { aiVideo: plan.video === 'gemini', ai: plan.script !== 'own' || plan.video === 'gemini' || plan.voice === 'eleven', form: { ...f }, title: S.draft.title, caption: S.draft.caption, tags: S.draft.hashtags.join(' ') });
     S.draft = null; f.topic = ''; f.lines = ''; S.busy = false; location.replace('#post-' + id);
   } catch (e) {
     S.busy = false; fail(e);
-    $('#after').innerHTML = `${plan.video === 'gemini' && S.draft ? '<button class="btn" data-act="free">Make free text video</button><br>' : ''}<button class="btn line" data-act="backcreate">Go back</button>`;
+    $('#after').innerHTML = `${plan.video === 'gemini' && S.draft ? '<button class="btn" data-act="free">Make free text video</button>' : ''}<button class="btn line" data-act="backcreate">Go back</button>`;
   } finally { lock?.release?.(); }
 }
 
@@ -203,23 +230,22 @@ const forms = {
     catch { throw new Error('No internet. Please try again.'); }
     toast('Report sent. Thank you.'); go('post-' + el.dataset.id);
   },
-  async post(d, el) {
-    const p = S.posts.find(x => x.id === el.dataset.id), at = d.at ? new Date(d.at).getTime() : 0;
-    const places = [...el.querySelectorAll('[data-place][aria-pressed=true]')].map(b => b.textContent);
-    if (!at) throw new Error('Please choose a date and time.');
+  async edit(d, el) { await saveEdit(); go('sched-' + el.dataset.id); },
+  async sched(d, el) {
+    const p = S.posts.find(x => x.id === el.dataset.id), c = S.sch, [h, min] = d.time.split(':'), at = new Date(c.py, c.pm, c.d, h, min).getTime(), places = PLACES.filter(x => c.places.includes(x));
     if (at < Date.now() && at !== p.at) throw new Error('Please choose a time in the future.');
     if (!places.length) throw new Error('Please choose at least one place to post.');
     if (p.yt && at !== p.at) throw new Error('This video is already on YouTube. Change its time in YouTube Studio.');
     if (p.yt && !places.includes('YouTube')) places.push('YouTube');
-    Object.assign(p, { title: d.title.trim(), caption: d.caption, at, places, kids: !!d.kids, done: false }); await put('posts', p.id, p);
+    Object.assign(p, { at, places, kids: c.kids, done: false, fail: '' }); await put('posts', p.id, p);
     if (S.yt && places.includes('YouTube') && !p.yt && at > Date.now()) {
       const bar = $('#upbar'); bar.hidden = false; S.busy = true;
       try {
         await remind(p);
         const { token } = await ytToken(true), b = await get('videos', p.id);
         if (!b) throw new Error('This video is missing from the phone.');
-        p.yt = await upload(token, b, p, n => { bar.firstElementChild.style.width = n * 100 + '%'; }); await put('posts', p.id, p);
-      } catch (e) { throw new Error(e.message + ' Your post is saved and we will remind you.'); }
+        p.yt = await upload(token, b, { ...p, caption: fullText(p) }, n => { bar.firstElementChild.style.width = n * 100 + '%'; }); await put('posts', p.id, p);
+      } catch (e) { p.fail = e.message; await put('posts', p.id, p); throw new Error(e.message + ' Your post is saved and we will remind you.'); }
       finally { S.busy = false; bar.hidden = true; }
     }
     toast(await remind(p) ? 'Scheduled for ' + fmt(at) : 'Saved. Turn on notifications to get reminders.'); S.tab = 'soon'; go('posts');
@@ -234,7 +260,8 @@ const acts = {
   async logout() { await auth.logOut(); await del('kv', 'me'); location.hash = 'welcome'; location.reload(); },
   async remove() { if (!S.guest) await auth.deleteAccount(); for (const p of S.posts) { await remind({ ...p, done: true }); await clearShared(p.id); } await wipe(); location.hash = 'welcome'; location.reload(); },
   async unkey(el) { await delSecret(el.dataset.id); delete S.keys[el.dataset.id]; for (const k of ['script', 'video', 'voice']) if (S.form[k] === el.dataset.id) S.form[k] = { script: '', video: 'text', voice: 'none' }[k]; go('settings'); },
-  share: el => share(S.posts.find(p => p.id === el.dataset.id)),
+  async share(el) { await saveEdit(); await share(S.posts.find(p => p.id === el.dataset.id)); },
+  async again(el) { await saveEdit(); const p = S.posts.find(x => x.id === el.dataset.id); Object.assign(S.form, p.form); for (const [k, no] of [['script', ''], ['video', 'text'], ['voice', 'none']]) if (SERVICES[S.form[k]] && !S.keys[S.form[k]]) S.form[k] = no; go('create'); },
   async done(el) { const p = S.posts.find(x => x.id === el.dataset.id); p.done = true; await put('posts', p.id, p); await remind(p); S.tab = 'done'; go('posts'); },
   async drop(el) { if (!el.dataset.sure) { el.dataset.sure = 1; el.textContent = 'Tap again to delete'; return; } const p = S.posts.find(x => x.id === el.dataset.id); await remind({ ...p, done: true }); await del('posts', p.id); await del('videos', p.id); await clearShared(p.id); S.posts = S.posts.filter(x => x !== p); go('posts'); },
 };
@@ -244,18 +271,20 @@ document.addEventListener('click', async e => {
   else if (d.set) { S.form[d.set] = d.v; draw(); }
   else if (d.mode) { S.form.mode = S.form.mode === d.mode ? '' : d.mode; draw(); }
   else if (d.tab) { S.tab = d.tab; draw(); }
-  else if ('place' in d) { b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') !== 'true'); if (S.yt && b.textContent === 'YouTube') $('#kids').style.display = b.getAttribute('aria-pressed') === 'true' ? 'flex' : 'none'; }
+  else if (d.place) { const c = S.sch.places, n = c.indexOf(d.place); n < 0 ? c.push(d.place) : c.splice(n, 1); draw(); }
+  else if (d.month) { const t = new Date(S.sch.y, S.sch.m + +d.month, 1); S.sch.y = t.getFullYear(); S.sch.m = t.getMonth(); draw(); }
+  else if (d.day) { Object.assign(S.sch, { d: +d.day, py: S.sch.y, pm: S.sch.m }); draw(); }
   else if (d.act) try { await acts[d.act](b); } catch (x) { fail(x); }
 });
-document.addEventListener('input', e => { const k = e.target.dataset.in; if (k) S.form[k] = e.target.value; });
+document.addEventListener('input', e => { const k = e.target.dataset.in; if (k) S.form[k] = e.target.value; else if ('time' in e.target.dataset) S.sch.time = e.target.value; else if ('kids' in e.target.dataset) S.sch.kids = e.target.checked; else if (e.target.id === 'caption') $('#count').textContent = e.target.value.length + '/2000'; });
 document.addEventListener('submit', async e => {
-  e.preventDefault(); const f = e.target, b = f.querySelector('button.btn'), t = b.textContent, x = f.querySelector('.err'); if (x) x.textContent = '';
+  e.preventDefault(); const f = e.target, b = f.querySelector('#save, button.btn:not([type=button])'), t = b.textContent, x = f.querySelector('.err'); if (x) x.textContent = '';
   b.disabled = true; b.textContent = 'Please wait';
   try { await forms[f.dataset.form](Object.fromEntries(new FormData(f)), f); } catch (err) { if (x) x.textContent = err.message; else toast(err.message); }
   b.disabled = false; b.textContent = t;
 });
 addEventListener('hashchange', draw);
-cap?.App?.addListener('backButton', () => { if (S.busy) return; const k = cur.split('-')[0]; if (parent[k]) go(parent[k]); else cap.App.exitApp(); });
+cap?.App?.addListener('backButton', () => { if (S.busy) return; const [k, id] = cur.split('-'); if (k === 'sched' || k === 'report') go('post-' + id); else if (parent[k]) go(parent[k]); else cap.App.exitApp(); });
 cap?.LocalNotifications?.addListener('localNotificationActionPerformed', n => go('post-' + n.notification.extra.id));
 
 const me = await get('kv', 'me');

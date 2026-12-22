@@ -37,7 +37,7 @@ Gopal Studio is an independent app and is not made or approved by Google, Anthro
 | Page | Answer |
 |---|---|
 | Ads | No |
-| App access | All parts work without login. Note for reviewers: "AI steps need the user's own API key. To test without one: Create > I will choose the apps > Script: Myself > type two lines > Make video." |
+| App access | All parts work without login. Note for reviewers: "AI steps need the user's own API key. To test without one: Create > I will choose the apps > Script: Myself > type two lines > Generate." |
 | Target age | 18 and over only |
 | Content rating | Utility or productivity app. No violence, sex, drugs or gambling. Users do not talk to each other in the app. Answer Yes if asked about AI-made content |
 | Government, financial, health, news | No |

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { details } from '../www/js/youtube.js';
-import { needsPerson, autoPlan, isDue, localInput } from '../www/js/logic.js';
+import { needsPerson, autoPlan, isDue, month, fullText } from '../www/js/logic.js';
 import { parseScript, ownScript, findVideo } from '../www/js/ai.js';
 import { timings } from '../www/js/render.js';
 
@@ -18,7 +18,8 @@ test('due only when time has passed and not posted', () => {
   assert.equal(isDue({ at: 15 }, 10), false);
   assert.equal(isDue({}, 10), false);
 });
-test('datetime input round-trips', () => { const t = new Date(2026, 11, 24, 19, 0).getTime(); assert.equal(new Date(localInput(t)).getTime(), t); });
+test('calendar month', () => { const m = month(2026, 11, new Date(2026, 11, 22)); assert.equal(m.blanks, 2); assert.equal(m.days.length, 31); assert.equal(m.days[20].old, true); assert.equal(m.days[21].old, false); assert.equal(m.past, true); assert.equal(month(2027, 1, new Date(2026, 11, 22)).days.length, 28); });
+test('caption and hashtags join', () => { assert.equal(fullText({ caption: 'a', tags: '#b' }), 'a\n\n#b'); assert.equal(fullText({ caption: 'a' }), 'a'); });
 test('script parsing survives code fences and bad input', () => {
   const s = parseScript('```json\n{"title":"T","caption":"C","hashtags":["#a b"],"scenes":[{"show":"x","say":"y"}]}\n```');
   assert.deepEqual(s.hashtags, ['#ab']); assert.equal(s.scenes.length, 1);

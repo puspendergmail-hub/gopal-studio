@@ -1,6 +1,6 @@
 // Free video: draws the script as moving text and records it on the phone.
 const W = 720, H = 1280, FPS = 30;
-const LOOKS = [['#0E5A3A', '#FFB300', '#FFFFFF'], ['#123E9C', '#FFB300', '#FFFFFF'], ['#FFB300', '#0E5A3A', '#141414'], ['#141414', '#1F8A4C', '#FFFFFF']];
+const LOOKS = [['#28268F', '#FF8A00', '#FFFFFF'], ['#FFE3B8', '#28268F', '#1D1B52'], ['#0E5A3A', '#FF8A00', '#FFFFFF'], ['#E9E8FB', '#FF8A00', '#1D1B52']];
 
 export function wrap(ctx, text, max) {
   const out = []; let line = '';
