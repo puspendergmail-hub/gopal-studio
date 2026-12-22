@@ -13,6 +13,8 @@ Make short videos and schedule them for Instagram, Facebook, YouTube and Snapcha
 - Automatic posting (needs approved Meta, Google and Snap developer apps)
 - Canva, ads, paid plan, signed Play Store build
 
+Before publishing, follow the [Play Store checklist](docs/PLAY-STORE.md).
+
 ## Run
 `npm start`, then open http://localhost:8080. Tests: `npm test`.
 Every push builds a test APK: GitHub > Actions > latest run > Artifacts.

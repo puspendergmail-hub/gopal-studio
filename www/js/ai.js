@@ -29,7 +29,8 @@ Language: ${lang}
 Style: ${style}
 Reply with JSON only, no other text:
 {"title":"max 6 words","caption":"1-2 short sentences","hashtags":["3 to 5 tags without #"],"scenes":[{"show":"on-screen text, max 8 words","say":"what the voice says"}]}
-Use exactly ${n} scenes. All the "say" text together must be about ${Math.round(secs * 2.2)} words. Do not invent facts, prices or health claims.`;
+Use exactly ${n} scenes. All the "say" text together must be about ${Math.round(secs * 2.2)} words. Do not invent facts, prices or health claims.
+Keep it safe for all ages. Do not write hate, harassment, sexual content, dangerous acts, scams, or anything that pretends to be a real person.`;
 }
 export function parseScript(text) {
   const a = text.indexOf('{'), b = text.lastIndexOf('}');

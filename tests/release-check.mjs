@@ -1,0 +1,7 @@
+import { readFileSync } from 'node:fs';
+import * as c from '../www/js/config.js';
+const bad = [];
+for (const f of ['privacy', 'terms']) if (readFileSync(`docs/${f}.html`, 'utf8').includes('[CONTACT EMAIL]')) bad.push(`docs/${f}.html needs a contact email`);
+if (!c.REPORT_FORM_ID || !c.REPORT_FIELD) bad.push('REPORT_FORM_ID and REPORT_FIELD are empty in www/js/config.js');
+if (bad.length) { console.error('Not ready for Play Store:\n- ' + bad.join('\n- ')); process.exit(1); }
+console.log('Release check passed');

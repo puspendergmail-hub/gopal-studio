@@ -2,7 +2,7 @@ import * as auth from './auth.js';
 import { get, put, del, all, wipe, getSecret, setSecret, delSecret } from './store.js';
 import { SERVICES, checkKey, writeScript, ownScript, makeVoice, geminiVideo } from './ai.js';
 import { textVideo } from './render.js';
-import { GEMINI_VIDEO_USD_PER_SEC } from './config.js';
+import { GEMINI_VIDEO_USD_PER_SEC, POLICY_URL, REPORT_FORM_ID, REPORT_FIELD } from './config.js';
 import { isDue, fmt, localInput, autoPlan } from './logic.js';
 
 const $ = s => document.querySelector(s), app = $('#app');
@@ -30,10 +30,12 @@ const state = p => p.done ? 'Posted' : p.at ? (isDue(p) ? 'Time to post' : fmt(p
 
 function toast(t) { const e = $('#toast'); e.textContent = t; e.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('show'), 3200); }
 const field = (id, label, attrs, val = '') => `<label for="${id}">${label}<input class="in" id="${id}" name="${id}" value="${esc(val)}" ${attrs}></label>`;
+const agree = `<p class="dim small">By continuing you agree to the <a href="${POLICY_URL}terms.html" target="_blank" rel="noopener">Terms</a> and <a href="${POLICY_URL}privacy.html" target="_blank" rel="noopener">Privacy Policy</a>.</p>`;
+const REASONS = ['Sexual or violent', 'Hate or bullying', 'Harmful to children', 'False or cheating', 'Something else'];
 const authNote = () => auth.ready ? '' : `<div class="empty"><b>Login is not switched on yet</b><span class="dim">The code email needs a one-time setup. You can test the app without an account.</span></div><button type="button" class="btn line" data-act="guest">Test without account</button>`;
 
 const pages = {
-  welcome: () => `<section class="page welcome"><img src="img/logo.webp" alt="Gopal Studio"><h1>Make videos. Post on time.</h1><p class="dim">Type a topic or add your own video, then choose when it goes out.</p><div class="end two" style="grid-template-columns:1fr"><button class="btn" data-go="signup">Create account</button><button class="btn line" data-go="login">Log in</button></div></section>`,
+  welcome: () => `<section class="page welcome"><img src="img/logo.webp" alt="Gopal Studio"><h1>Make videos. Post on time.</h1><p class="dim">Type a topic or add your own video, then choose when it goes out.</p><div class="end two" style="grid-template-columns:1fr">${auth.ready ? '<button class="btn" data-go="signup">Create account</button><button class="btn line" data-go="login">Log in</button>' : '<button class="btn" data-act="guest">Get started</button>'}${agree}</div></section>`,
   signup: () => `<section class="page">${head('Create account', 'welcome')}<form data-form="signup">${field('name', 'Your name', 'required maxlength="40" autocomplete="name"', S.auth.name)}${field('email', 'Gmail', 'type="email" required autocomplete="email" inputmode="email"', S.auth.email)}${field('password', 'Make a password', 'type="password" required minlength="8" autocomplete="new-password"')}<p class="dim small">At least 8 characters. Do not use your Gmail password.</p><p class="err" role="alert"></p><button class="btn" ${auth.ready ? '' : 'disabled'}>Send code</button></form>${authNote()}</section>`,
   login: () => `<section class="page">${head('Log in', 'welcome')}<form data-form="login">${field('email', 'Gmail', 'type="email" required autocomplete="email" inputmode="email"', S.auth.email)}${field('password', 'Password', 'type="password" required autocomplete="current-password"')}<p class="err" role="alert"></p><button class="btn" ${auth.ready ? '' : 'disabled'}>Log in</button></form>${auth.ready ? '<button class="link" data-go="forgot">Forgot password?</button>' : authNote()}</section>`,
   forgot: () => `<section class="page">${head('Forgot password', 'login')}<p class="dim">We will email you a code.</p><form data-form="forgot">${field('email', 'Gmail', 'type="email" required autocomplete="email"', S.auth.email)}<p class="err" role="alert"></p><button class="btn">Send code</button></form></section>`,
@@ -70,7 +72,9 @@ const pages = {
   },
   settings: () => `<section class="page tabs"><h1>Settings</h1><div><h2>AI apps</h2>${Object.entries(SERVICES).map(([k, s]) => `<div class="row"><span class="mark">${s.name[0]}</span><span class="t"><b>${s.name}</b><span class="dim small">${s.does}</span></span><button class="btn sm ${S.keys[k] ? 'line' : ''}" data-go="key-${k}">${S.keys[k] ? 'Connected' : 'Add key'}</button></div>`).join('')}</div>
     <div><h2>Post to</h2><p class="dim small">Automatic posting is being built. For now the app reminds you, and you share the video with one tap.</p>${PLACES.map(p => `<div class="row"><span class="mark b">${p[0]}</span><b class="t">${p}</b><span class="dim small">Coming soon</span></div>`).join('')}</div>
-    <div><h2>Account</h2><div class="row"><span class="t"><b>${esc(S.name)}</b><span class="dim small">${esc(S.auth.email || 'No account')}</span></span><button class="btn sm line" data-go="name">Edit name</button></div>${S.guest ? '' : '<button class="btn line" data-act="logout">Log out</button>'}<button class="link" style="color:var(--bad)" data-go="remove">${S.guest ? 'Delete everything on this phone' : 'Delete account'}</button></div></section>${nav('settings')}`,
+    <div><h2>About</h2><div class="row"><a class="t" href="${POLICY_URL}privacy.html" target="_blank" rel="noopener">Privacy Policy</a></div><div class="row"><a class="t" href="${POLICY_URL}terms.html" target="_blank" rel="noopener">Terms</a></div></div>
+    <div><h2>${S.guest ? 'You' : 'Account'}</h2><div class="row"><span class="t"><b>${esc(S.name)}</b><span class="dim small">${esc(S.auth.email || 'Saved only on this phone')}</span></span><button class="btn sm line" data-go="name">Edit name</button></div>${S.guest ? '' : '<button class="btn line" data-act="logout">Log out</button>'}<button class="link" style="color:var(--bad)" data-go="remove">${S.guest ? 'Delete everything on this phone' : 'Delete account'}</button></div></section>${nav('settings')}`,
+  report: id => `<section class="page">${head('Report AI content', 'post-' + id)}<p class="dim">What is wrong with this video?</p>${REPORT_FORM_ID ? '' : '<div class="empty"><b>Reports are not switched on yet</b><span class="dim">This is a test version of the app.</span></div>'}<form data-form="report" data-id="${id}"><div class="opts" style="margin:0">${REASONS.map((r, i) => `<label class="opt" style="width:100%;display:flex;gap:12px;align-items:center"><input type="radio" name="why" value="${r}" required ${i ? '' : 'checked'}>${r}</label>`).join('')}</div><label for="note">Tell us more (optional)<textarea class="in" id="note" name="note" rows="3" maxlength="500"></textarea></label><p class="dim small">We receive your reason, your note and the video title. The video itself stays on your phone.</p><p class="err" role="alert"></p><button class="btn" ${REPORT_FORM_ID ? '' : 'disabled'}>Send report</button></form></section>`,
   remove: () => `<section class="page">${head(S.guest ? 'Delete everything?' : 'Delete account?', 'settings')}<p>Your videos, posts and keys on this phone will be deleted.${S.guest ? '' : ' Your account will be deleted too, and you will need to sign up again.'} This cannot be undone.</p><p class="err" role="alert"></p><button class="btn" data-act="remove">Yes, delete</button><button class="btn line" data-go="settings">Keep it</button></section>`,
   key(id) {
     const s = SERVICES[id];
@@ -78,12 +82,12 @@ const pages = {
   },
   post(id) {
     const p = S.posts.find(x => x.id === id); if (!p) return pages.posts();
-    return `<section class="page">${head('Your video', 'posts')}<video class="view" controls playsinline preload="metadata" ${p.thumb ? `poster="${p.thumb}"` : ''} id="view"></video><form data-form="post" data-id="${id}">${field('title', 'Title', 'maxlength="100" required', p.title)}<label for="caption">Caption<textarea class="in" id="caption" name="caption" rows="3" maxlength="2200">${esc(p.caption)}</textarea></label>${field('at', 'Date and time', 'type="datetime-local"', p.at ? localInput(p.at) : '')}<fieldset style="border:0;padding:0;margin:0"><legend style="font-weight:600;font-size:15px">Post to</legend><div class="two" style="margin-top:8px">${PLACES.map(x => `<button type="button" class="chip" data-place aria-pressed="${!!p.places?.includes(x)}">${x}</button>`).join('')}</div></fieldset><p class="dim small">We remind you at this time. Then tap Share now to post.</p><p class="err" role="alert"></p><button class="btn">${p.at ? 'Save changes' : 'Schedule'}</button></form><button class="btn line" data-act="share" data-id="${id}">Share now</button>${p.done ? '' : `<button class="link" data-act="done" data-id="${id}">I have posted it</button>`}<button class="link" style="color:var(--bad)" data-act="drop" data-id="${id}">Delete video</button></section>`;
+    return `<section class="page">${head('Your video', 'posts')}<video class="view" controls playsinline preload="metadata" ${p.thumb ? `poster="${p.thumb}"` : ''} id="view"></video><form data-form="post" data-id="${id}">${field('title', 'Title', 'maxlength="100" required', p.title)}<label for="caption">Caption<textarea class="in" id="caption" name="caption" rows="3" maxlength="2200">${esc(p.caption)}</textarea></label>${field('at', 'Date and time', 'type="datetime-local"', p.at ? localInput(p.at) : '')}<fieldset style="border:0;padding:0;margin:0"><legend style="font-weight:600;font-size:15px">Post to</legend><div class="two" style="margin-top:8px">${PLACES.map(x => `<button type="button" class="chip" data-place aria-pressed="${!!p.places?.includes(x)}">${x}</button>`).join('')}</div></fieldset>${p.ai ? '<p class="dim small">Made with AI. Turn on the AI label when you post, if the app asks.</p>' : ''}<p class="dim small">We remind you at this time. Then tap Share now to post.</p><p class="err" role="alert"></p><button class="btn">${p.at ? 'Save changes' : 'Schedule'}</button></form><button class="btn line" data-act="share" data-id="${id}">Share now</button>${p.done ? '' : `<button class="link" data-act="done" data-id="${id}">I have posted it</button>`}${p.ai ? `<button class="link" data-go="report-${id}">Report AI content</button>` : ''}<button class="link" style="color:var(--bad)" data-act="drop" data-id="${id}">Delete video</button></section>`;
   },
 };
 
 let cur = '';
-const parent = { signup: 'welcome', login: 'welcome', forgot: 'login', code: 'signup', name: 'settings', remove: 'settings', key: 'settings', post: 'posts', create: 'home', posts: 'home', settings: 'home' };
+const parent = { signup: 'welcome', login: 'welcome', forgot: 'login', code: 'signup', name: 'settings', remove: 'settings', key: 'settings', post: 'posts', report: 'posts', create: 'home', posts: 'home', settings: 'home' };
 function go(to) { if (S.busy) return; if (location.hash === '#' + to) draw(); else location.hash = to; }
 async function draw() {
   let r = location.hash.slice(1) || 'home';
@@ -166,7 +170,7 @@ async function make(forceText) {
     if (plan.voice === 'eleven') { voice = await makeVoice(await getSecret('eleven'), S.draft); at++; show(); }
     const blob = plan.video === 'gemini' ? await geminiVideo(await getSecret('gemini'), S.draft, opts) : await textVideo(S.draft, voice, opts.secs, p => { const b = $('#bar'); if (b) b.style.width = p * 100 + '%'; });
     at++; show();
-    const id = await addPost(blob, { title: S.draft.title, caption: [S.draft.caption, S.draft.hashtags.join(' ')].filter(Boolean).join('\n\n') });
+    const id = await addPost(blob, { ai: plan.script !== 'own' || plan.video === 'gemini' || plan.voice === 'eleven', title: S.draft.title, caption: [S.draft.caption, S.draft.hashtags.join(' ')].filter(Boolean).join('\n\n') });
     S.draft = null; f.topic = ''; f.lines = ''; S.busy = false; location.replace('#post-' + id);
   } catch (e) {
     S.busy = false; fail(e);
@@ -181,6 +185,13 @@ const forms = {
   async code(d) { const u = S.auth.verified ||= await auth.verify(S.auth.email, d.code, S.auth.kind); if (S.auth.kind === 'recovery') await auth.newPassword(d.password); await enter(u.user_metadata?.name || S.auth.name, S.auth.email); },
   async name(d) { S.name = d.name.trim(); if (!S.name) throw new Error('Please type your name.'); await enter(S.name, S.auth.email); },
   async key(d, el) { const id = el.dataset.id, k = d.key.trim(); await checkKey(id, k); await setSecret(id, k); S.keys[id] = true; toast(SERVICES[id].name + ' connected'); go('settings'); },
+  async report(d, el) {
+    const p = S.posts.find(x => x.id === el.dataset.id), text = [d.why, d.note, 'Title: ' + (p?.title || '')].filter(Boolean).join('\n');
+    // Google Forms gives no readable reply, so only a network failure can be detected here.
+    try { await fetch(`https://docs.google.com/forms/d/e/${REPORT_FORM_ID}/formResponse`, { method: 'POST', mode: 'no-cors', body: new URLSearchParams({ [REPORT_FIELD]: text }) }); }
+    catch { throw new Error('No internet. Please try again.'); }
+    toast('Report sent. Thank you.'); go('post-' + el.dataset.id);
+  },
   async post(d, el) {
     const p = S.posts.find(x => x.id === el.dataset.id), at = d.at ? new Date(d.at).getTime() : 0;
     const places = [...el.querySelectorAll('[data-place][aria-pressed=true]')].map(b => b.textContent);
