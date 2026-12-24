@@ -1,6 +1,6 @@
 # Gopal Studio
 
-Make short videos and schedule them for Instagram, Facebook, YouTube and Snapchat.
+Make short videos and schedule them for Instagram, Facebook and YouTube.
 
 ## Works now
 - Our own login (name, Gmail, password), kept only on the phone
@@ -11,7 +11,7 @@ Make short videos and schedule them for Instagram, Facebook, YouTube and Snapcha
 - YouTube scheduled upload without a server (see [YouTube setup](docs/YOUTUBE-SETUP.md))
 
 ## Not built yet
-- Automatic posting to Instagram, Facebook and Snapchat (needs a small server and approved developer apps)
+- Automatic posting to Instagram and Facebook (needs a small server and approved developer apps)
 - Canva, ads, paid plan, signed Play Store build
 
 Before publishing, follow the [Play Store checklist](docs/PLAY-STORE.md).

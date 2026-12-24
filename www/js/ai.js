@@ -21,22 +21,25 @@ async function ok(p, who) {
 }
 export const checkKey = (id, key) => ok(SERVICES[id].check(key), SERVICES[id].name);
 
-export function scriptPrompt({ topic, lang, secs, style }) {
+export function scriptPrompt({ topic, lang, secs, style, prompt = '', art = false }) {
   const n = { 10: 3, 15: 4, 30: 6, 60: 10 }[secs];
   return `Write a ${secs}-second vertical social video.
 Topic: ${topic}
 Language: ${lang}
-Style: ${style}
+Style: ${style}${prompt ? `
+The owner's own instructions, follow them closely:
+${prompt}
+` : ''}
 Reply with JSON only, no other text:
-{"title":"max 6 words","caption":"1-2 short sentences","hashtags":["3 to 5 tags without #"],"scenes":[{"show":"on-screen text, max 8 words","say":"what the voice says"}]}
-Use exactly ${n} scenes. All the "say" text together must be about ${Math.round(secs * 2.2)} words. Do not invent facts, prices or health claims.
+{"title":"max 6 words","caption":"1-2 short sentences","hashtags":["3 to 5 tags without #"],"scenes":[{"show":"on-screen text, max 8 words","say":"what the voice says"${art ? `,"art":"<svg viewBox='0 0 400 400'>...</svg>"` : ''}}]}
+${art ? `Each "art" is a cheerful flat illustration of that scene, drawn by you as SVG. One big clear subject that a child would recognise at once, filling most of the 400 by 400 area, built from 12 to 30 shapes with details, shadows and highlights in rich colours. Transparent background, no text, no gradients. Use only svg, g, path, rect, circle, ellipse, polygon, polyline and line, with plain attributes in single quotes. Every scene shows something different.\n` : ''}Use exactly ${n} scenes. All the "say" text together must be about ${Math.round(secs * 2.2)} words. Do not invent facts, prices or health claims.
 Keep it safe for all ages. Do not write hate, harassment, sexual content, dangerous acts, scams, or anything that pretends to be a real person.`;
 }
 export function parseScript(text) {
   const a = text.indexOf('{'), b = text.lastIndexOf('}');
   let j;
   try { j = JSON.parse(text.slice(a, b + 1)); } catch { throw new Error('The script came back incomplete. Please try again.'); }
-  const scenes = (Array.isArray(j.scenes) ? j.scenes : []).map(s => ({ show: String(s?.show || s?.say || '').trim(), say: String(s?.say || s?.show || '').trim() })).filter(s => s.show);
+  const scenes = (Array.isArray(j.scenes) ? j.scenes : []).map(s => ({ show: String(s?.show || s?.say || '').trim(), say: String(s?.say || s?.show || '').trim(), art: typeof s?.art === 'string' ? s.art.slice(0, 20000) : '' })).filter(s => s.show);
   if (!scenes.length) throw new Error('The script came back empty. Please try again.');
   return {
     title: String(j.title || 'My video').slice(0, 80),
@@ -50,7 +53,7 @@ export async function writeScript(who, key, opts) {
   if (who === 'claude') {
     const r = await ok(fetch('https://api.anthropic.com/v1/messages', {
       method: 'POST', headers: { ...claudeHead(key), 'Content-Type': 'application/json' },
-      body: JSON.stringify({ model: CLAUDE_MODEL, max_tokens: 3000, messages: [{ role: 'user', content: prompt }] }),
+      body: JSON.stringify({ model: CLAUDE_MODEL, max_tokens: opts.art ? 16000 : 3000, messages: [{ role: 'user', content: prompt }] }),
     }), 'Claude');
     return parseScript((await r.json()).content.filter(c => c.type === 'text').map(c => c.text).join(''));
   }
@@ -101,12 +104,12 @@ export async function makeVoice(key, script) {
 export function findVideo(j) {
   return (j.steps || []).filter(s => s.type === 'model_output').flatMap(s => s.content || []).find(c => c.type === 'video' && c.data);
 }
-export async function geminiVideo(key, script, { style, lang }) {
+export async function geminiVideo(key, script, { style, lang, prompt }) {
   const r = await ok(fetch(G + '/interactions', {
     method: 'POST', headers: { 'x-goog-api-key': key, 'Content-Type': 'application/json' },
     body: JSON.stringify({
       model: GEMINI_VIDEO_MODEL,
-      input: `A 10-second vertical video, ${style} style. ${script.title}. ${script.scenes.map(s => s.show).join('. ')}. Any speech is in ${lang}.`,
+      input: prompt ? `A 10-second vertical video. ${prompt}\nTopic: ${script.title}. Any speech is in ${lang}.` : `A 10-second vertical video, ${style} style, realistic, well lit, with smooth camera movement. ${script.title}. ${script.scenes.map(s => s.show).join('. ')}. No text on screen. Any speech is in ${lang}.`,
       response_format: { type: 'video', aspect_ratio: '9:16', resolution: '720p' },
     }),
   }), 'Gemini');

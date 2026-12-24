@@ -9,10 +9,10 @@ import { needsPerson, isDue, fmt, autoPlan, month, fullText } from './logic.js';
 const $ = s => document.querySelector(s), app = $('#app');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const cap = window.Capacitor?.isNativePlatform?.() ? window.Capacitor.Plugins : null;
-const PLACES = ['Instagram', 'Facebook', 'YouTube', 'Snapchat'];
+const PLACES = ['Instagram', 'Facebook', 'YouTube'];
 
 const S = { sch: null, name: '', keys: {}, posts: [], tab: 'soon', email: '', urls: [], busy: false,
-  form: { topic: '', lang: 'Hindi', secs: 15, style: 'Fun', mode: '', script: '', voice: 'none', video: 'text', lines: '' }, draft: null };
+  form: { topic: '', lang: 'Hindi', secs: 15, style: 'Fun', mode: '', script: '', voice: 'none', video: 'text', lines: '', prompt: '' }, photos: [], draft: null };
 
 const I = (p, s = 24) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
 const ic = {
@@ -72,6 +72,8 @@ const pages = {
     <div class="mode ${m === 'auto' ? 'on' : m ? 'off' : ''}"><button type="button" data-mode="auto" aria-pressed="${m === 'auto'}" ${m === 'pick' ? 'disabled' : ''}><span class="t"><b>Auto</b><span class="dim small">The app picks from the keys you added</span></span><span class="sw"></span></button>
     ${m === 'auto' ? `<div class="body">${plan ? `<p>Script: ${who[plan.script]}<br>Video: ${who[plan.video]}${plan.video === 'text' ? `<br>Voice: ${who[plan.voice]}` : ''}</p>` : '<p>Auto needs a Gemini or Claude key.</p><button type="button" class="btn sm line" data-go="settings">Add a key</button>'}</div>` : ''}</div>
     ${m ? `<p class="dim small">Turn this off to use the other one.</p>` : ''}</div>
+    ${sent.length ? `<label for="prompt">My own prompt (optional)<textarea class="in" id="prompt" data-in="prompt" rows="4" maxlength="2000" placeholder="Tell the AI exactly what you want: scenes, mood, colours, words">${esc(f.prompt)}</textarea></label>` : ''}
+    ${m && video === 'text' ? `<div class="empty"><b>Pictures in the video</b><p class="dim small">${S.photos.length ? S.photos.length + (S.photos.length > 1 ? ' photos added. They' : ' photo added. It') + ' will fill the screen behind your words.' : (m === 'auto' ? plan : SERVICES[f.script]) ? 'AI draws a picture for each scene. Or use your own photos.' : 'Add your own photos to make it look better.'}</p><div class="opts"><button type="button" class="btn sm line" data-act="photos">${S.photos.length ? 'Change photos' : 'Add my photos'}</button>${S.photos.length ? '<button type="button" class="link" data-act="nophotos">Remove</button>' : ''}</div><p class="dim small" style="margin-top:8px">Photos stay on your phone.</p></div>` : ''}
     ${m && (m === 'pick' || plan) ? `<div class="cost"><span class="small">Estimated AI cost</span><b>${usd ? 'About $' + usd : sent.length ? 'Small charge' : 'Free'}</b>${sent.length ? `<span class="small">Charged by ${sent.join(' and ')}. Your topic and script will be sent to ${sent.length > 1 ? 'them' : sent[0]}.</span>` : ''}</div>` : ''}<p class="err" role="alert"></p><button class="btn" data-act="make" ${!m || (m === 'auto' && !plan) ? 'disabled' : ''}>Generate</button></section>${nav('create')}`;
   },
   making: () => `<section class="page"><div class="head"><h1>Generating...</h1></div><div id="steps"></div>${WAND}<div class="bar"><div id="bar"></div></div><p class="dim" style="text-align:center">Keep the app open until this finishes.</p><p class="err" role="alert"></p><div class="end" id="after" style="display:grid;gap:10px"></div></section>`,
@@ -147,6 +149,7 @@ async function pictures(blob) {
     const c = document.createElement('canvas'); c.width = Math.round(v.videoWidth * k); c.height = Math.round(v.videoHeight * k);
     for (const at of [.08, .35, .62, .9]) {
       await new Promise(ok => { v.onseeked = ok; v.currentTime = len * at; setTimeout(ok, 2500); });
+      await new Promise(ok => setTimeout(ok, 150)); // let the new frame reach the screen
       c.getContext('2d').drawImage(v, 0, 0, c.width, c.height); out.push(c.toDataURL('image/jpeg', .7).split(',')[1]);
     }
     return out;
@@ -224,14 +227,14 @@ async function make(forceText) {
   go('making'); S.busy = true; await draw(); show();
   let lock; try { lock = await navigator.wakeLock?.request('screen'); } catch {}
   try {
-    const opts = { topic: f.topic.trim(), lang: f.lang, secs: +f.secs, style: f.style };
+    const opts = { topic: f.topic.trim(), lang: f.lang, secs: +f.secs, style: f.style, prompt: f.prompt.trim(), art: plan.video === 'text' && !S.photos.length };
     S.draft ??= plan.script === 'own' ? ownScript(opts.topic, f.lines) : await writeScript(plan.script, await getSecret(plan.script), plan.video === 'gemini' ? { ...opts, secs: 10 } : opts);
     at++; show(); let voice;
     if (plan.voice === 'eleven') { voice = await makeVoice(await getSecret('eleven'), S.draft); at++; show(); }
-    const blob = plan.video === 'gemini' ? await geminiVideo(await getSecret('gemini'), S.draft, opts) : await textVideo(S.draft, voice, opts.secs, p => { const b = $('#bar'); if (b) b.style.width = p * 100 + '%'; });
+    const blob = plan.video === 'gemini' ? await geminiVideo(await getSecret('gemini'), S.draft, opts) : await textVideo(S.draft, voice, opts.secs, p => { const b = $('#bar'); if (b) b.style.width = p * 100 + '%'; }, S.photos);
     at++; show();
     const id = await addPost(blob, { aiVideo: plan.video === 'gemini', ai: plan.script !== 'own' || plan.video === 'gemini' || plan.voice === 'eleven', form: { ...f }, title: S.draft.title, caption: S.draft.caption, tags: S.draft.hashtags.join(' ') });
-    S.draft = null; f.topic = ''; f.lines = ''; S.busy = false; location.replace('#post-' + id);
+    S.draft = null; f.topic = ''; f.lines = ''; f.prompt = ''; S.photos = []; S.busy = false; location.replace('#post-' + id);
   } catch (e) {
     S.busy = false; fail(e);
     $('#after').innerHTML = `${plan.video === 'gemini' && S.draft ? '<button class="btn" data-act="free">Make free text video</button>' : ''}<button class="btn line" data-act="backcreate">Go back</button>`;
@@ -278,6 +281,12 @@ const forms = {
   },
 };
 const acts = {
+  photos() {
+    const i = Object.assign(document.createElement('input'), { type: 'file', accept: 'image/*', multiple: true });
+    i.onchange = () => { const all = [...i.files].filter(f => f.type.startsWith('image/')); if (!all.length) return; if (all.length > 10) toast('Using the first 10 photos'); S.photos = all.slice(0, 10); draw(); };
+    i.click();
+  },
+  nophotos() { S.photos = []; draw(); },
   fill: el => fillDetails(S.posts.find(p => p.id === el.dataset.id), $('#about').value.trim()),
   async yton() { await ytToken(true); S.yt = true; await put('kv', 'yt', true); toast('YouTube connected'); go('settings'); },
   async ytoff() { S.yt = false; await del('kv', 'yt'); go('settings'); },

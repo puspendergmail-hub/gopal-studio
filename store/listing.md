@@ -11,7 +11,7 @@
 Gopal Studio helps you make short vertical videos and remember when to post them.
 
 MAKE A VIDEO
-Type a topic, or write your own lines. The app turns them into a moving text video on your phone, free of charge.
+Type a topic, or write your own lines. The app turns them into a moving video on your phone, free of charge. Add your own photos, or let your AI account draw a picture for each scene.
 
 USE YOUR OWN AI ACCOUNTS
 Add your own key for Gemini, Claude or ElevenLabs to get scripts, voice and AI video. You choose which app does each step, or let Auto choose from the keys you added. These services may charge you under their own prices. The app works without them.
