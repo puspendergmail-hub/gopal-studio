@@ -17,7 +17,8 @@ edit('android/app/build.gradle', 'dependencies {', `dependencies {
     implementation 'androidx.media3:media3-transformer:1.8.0'
     implementation 'androidx.media3:media3-effect:1.8.0'
     implementation 'androidx.media3:media3-common:1.8.0'
-    testImplementation 'org.json:json:20240303'`, 'play-services-auth');
+    testImplementation 'org.json:json:20240303'
+    testImplementation 'com.squareup.okhttp3:mockwebserver:4.12.0'`, 'play-services-auth');
 const manifest = 'android/app/src/main/AndroidManifest.xml';
 edit(manifest, '</application>', '    <receiver android:name=".PostAlarm" android:exported="false" />\n    </application>', '.PostAlarm');
 // server/worker.js sends people back here after they sign in with Facebook.
