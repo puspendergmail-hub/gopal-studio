@@ -2,8 +2,9 @@ import * as auth from './auth.js';
 import { get, put, del, all, wipe, getSecret, setSecret, delSecret } from './store.js';
 import { SERVICES, checkKey, writeScript, ownScript, makeVoice, geminiVideo, describeVideo } from './ai.js';
 import { textVideo } from './render.js';
-import { GEMINI_VIDEO_USD_PER_SEC, POLICY_URL, REPORT_FORM_ID, REPORT_FIELD, YOUTUBE_ON } from './config.js';
+import { GEMINI_VIDEO_USD_PER_SEC, POLICY_URL, REPORT_FORM_ID, REPORT_FIELD, YOUTUBE_ON, META_ON } from './config.js';
 import { upload } from './youtube.js';
+import * as meta from './meta.js';
 import { needsPerson, isDue, fmt, autoPlan, month, fullText } from './logic.js';
 
 const $ = s => document.querySelector(s), app = $('#app');
@@ -31,7 +32,7 @@ const nav = a => `<nav aria-label="Main">${[['home', 'Home', ic.home], ['create'
 const chips = (k, xs) => `<div class="chips">${xs.map(([v, t]) => `<button type="button" class="chip" data-set="${k}" data-v="${v}" aria-pressed="${String(S.form[k]) === String(v)}">${t}</button>`).join('')}</div>`;
 const opt = (k, v, t, sub, need) => { const lock = need && !S.keys[need]; return `<button type="button" class="opt" ${lock ? `data-go="key-${need}"` : `data-set="${k}" data-v="${v}"`} aria-pressed="${!lock && S.form[k] === v}">${t}<small>${lock ? 'Tap to add key' : sub}</small></button>`; };
 const thumb = (p, c = '') => p.thumb ? `<img class="thumb ${c}" src="${p.thumb}" alt="">` : `<div class="thumb ${c}"></div>`;
-const state = p => p.yt && !needsPerson(p) && !p.done ? (isDue(p) ? 'YouTube was set to publish this' : fmt(p.at)) : p.done ? 'Posted' : p.fail ? 'Not uploaded to YouTube' : p.at ? (isDue(p) ? 'Time to post' : fmt(p.at)) : 'Not scheduled';
+const state = p => p.done ? 'Posted' : p.fail ? 'Not posted. ' + p.fail : p.at && !needsPerson(p) ? (!isDue(p) ? fmt(p.at) : p.auto?.length ? 'Posting now' : 'YouTube was set to publish this') : p.at ? (isDue(p) ? 'Time to post' : fmt(p.at)) : 'Not scheduled';
 
 function toast(t) { const e = $('#toast'); e.textContent = t; e.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('show'), 3200); }
 const field = (id, label, attrs, val = '') => `<label for="${id}">${label}<input class="in" id="${id}" name="${id}" value="${esc(val)}" ${attrs}></label>`;
@@ -82,12 +83,16 @@ const pages = {
     return `<section class="page tabs">${head('My posts', 'home')}<div class="chips roll">${Object.entries(T).map(([k, [t]]) => `<button class="chip" data-tab="${k}" aria-pressed="${S.tab === k}">${t}</button>`).join('')}</div><div>${list.map(p => `<div class="row"><button class="t" data-go="post-${p.id}">${thumb(p, 's')}<span class="t"><b>${esc(p.title)}</b><span class="small" ${p.fail && !p.done ? 'style="color:var(--bad)"' : ''}>${state(p)}</span>${p.places?.length ? `<span class="dim small"><br>${esc(p.places.join(', '))}</span>` : ''}</span></button>${p.fail && !p.done ? `<button class="retry" data-go="sched-${p.id}">Retry</button>` : ic.right}</div>`).join('') || '<div class="empty"><b>Nothing here</b><span class="dim">Your videos will show here.</span></div>'}</div></section>${nav('posts')}`;
   },
   settings: () => `<section class="page tabs">${head('Settings', 'home')}<div><h2>AI apps</h2>${Object.entries(SERVICES).map(([k, s]) => `<div class="row"><span class="mark">${s.name[0]}</span><span class="t"><b>${s.name}</b><span class="dim small">${s.does}</span></span><button class="btn sm ${S.keys[k] ? 'on' : 'line'}" data-go="key-${k}">${S.keys[k] ? 'Connected' : 'Connect'}</button></div>`).join('')}<p class="lock small">${ic.lock}Your keys are encrypted</p></div>
-    <div><h2>Post to</h2><p class="dim small">${YOUTUBE_ON ? 'YouTube can post by itself once connected. For the others,' : 'At the time you choose,'} the app reminds you and you share the video with one tap.</p>${PLACES.map(p => `<div class="row"><span class="mark b">${p[0]}</span><b class="t">${p}</b>${p === 'YouTube' && YOUTUBE_ON ? `<button class="btn sm ${S.yt ? 'on' : 'line'}" data-go="youtube">${S.yt ? 'Connected' : 'Connect'}</button>` : '<span class="dim small">Reminder</span>'}</div>`).join('')}</div>
+    <div><h2>Post to</h2><p class="dim small">${YOUTUBE_ON || META_ON ? 'Connected apps post by themselves. For the others,' : 'At the time you choose,'} the app reminds you and you share the video with one tap.</p>${PLACES.map(p => `<div class="row"><span class="mark b">${p[0]}</span><b class="t">${p}</b>${p === 'YouTube' && YOUTUBE_ON ? `<button class="btn sm ${S.yt ? 'on' : 'line'}" data-go="youtube">${S.yt ? 'Connected' : 'Connect'}</button>` : p !== 'YouTube' && META_ON ? `<button class="btn sm ${linked(p) ? 'on' : 'line'}" data-go="meta">${linked(p) ? 'Connected' : 'Connect'}</button>` : '<span class="dim small">Reminder</span>'}</div>`).join('')}</div>
     <div><h2>About</h2><div class="row"><a class="t" href="${POLICY_URL}privacy.html" target="_blank" rel="noopener">Privacy Policy</a></div><div class="row"><a class="t" href="${POLICY_URL}terms.html" target="_blank" rel="noopener">Terms</a></div></div>
     <div><h2>Account</h2><div class="row"><span class="t"><b>${esc(S.name)}</b><span class="dim small">${esc(S.email)}</span></span><button class="btn sm line" data-go="name">Edit name</button></div><div style="display:grid;gap:10px;margin-top:12px"><button class="btn line" data-go="password">Change password</button><button class="btn line" data-act="logout">Log out</button><button class="link" style="color:var(--bad)" data-go="remove">Delete account</button></div></div></section>${nav('settings')}`,
   report: id => `<section class="page">${head('Report AI content', 'post-' + id)}<p class="dim">What is wrong with this video?</p>${REPORT_FORM_ID ? '' : '<div class="empty"><b>Reports are not switched on yet</b><span class="dim">This is a test version of the app.</span></div>'}<form data-form="report" data-id="${id}"><div class="opts" style="margin:0">${REASONS.map((r, i) => `<label class="opt" style="width:100%;display:flex;gap:12px;align-items:center"><input type="radio" name="why" value="${r}" required ${i ? '' : 'checked'}>${r}</label>`).join('')}</div><label for="note">Tell us more (optional)<textarea class="in" id="note" name="note" rows="3" maxlength="500"></textarea></label><p class="dim small">We receive your reason, your note and the video title. The video itself stays on your phone.</p><p class="err" role="alert"></p><button class="btn" ${REPORT_FORM_ID ? '' : 'disabled'}>Send report</button></form></section>`,
   remove: () => `<section class="page">${head('Delete account?', 'settings')}<p>Your account, videos, posts and keys on this phone will be deleted. To use the app again you will need to sign up again. This cannot be undone.</p><p class="dim">Videos already on YouTube or other apps stay there.</p><p class="err" role="alert"></p><button class="btn" data-act="remove">Yes, delete</button><button class="btn line" data-go="settings">Keep it</button></section>`,
   youtube: () => `<section class="page">${head('YouTube', 'settings')}<p>Gopal Studio uses YouTube API Services to upload the videos you schedule. It cannot see your other videos, comments or password.</p><p class="dim">By connecting you agree to the <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener">YouTube Terms</a>, the <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Google Privacy Policy</a> and our <a href="${POLICY_URL}privacy.html" target="_blank" rel="noopener">Privacy Policy</a>.</p><p class="err" role="alert"></p>${S.yt ? `<button class="btn line" data-act="ytoff">Disconnect</button><p class="dim small">To remove access fully, also remove Gopal Studio at <a href="https://myaccount.google.com/permissions" target="_blank" rel="noopener">your Google permissions page</a>.</p>` : '<button class="btn" data-act="yton">Connect YouTube</button>'}</section>`,
+  meta() {
+    const m = S.meta, list = S.pages;
+    return `<section class="page">${head('Facebook and Instagram', 'settings')}${list ? `<p>Which Page do you want to use?</p>${list.map((p, i) => `<div class="row"><button class="t" data-act="metapage" data-i="${i}"><span class="mark b">${esc(p.pageName[0] || 'F')}</span><span class="t"><b>${esc(p.pageName)}</b><span class="dim small">${p.igName ? 'Instagram: ' + esc(p.igName) : 'No Instagram linked'}</span></span>${ic.right}</button></div>`).join('')}` : m ? `<div class="row"><span class="mark b">F</span><span class="t"><b>${esc(m.pageName)}</b><span class="dim small">Facebook Page</span></span></div><div class="row"><span class="mark b">I</span><span class="t"><b>${m.hasInstagram ? esc(m.igName) : 'Not linked'}</b><span class="dim small">Instagram</span></span></div>${m.hasInstagram ? '' : '<p>To post on Instagram, make your account a Professional account, link it to this Page, then connect again.</p>'}<p class="dim small">Your phone does the posting. Keep it on and connected to the internet at the time you choose. Some phones delay it to save battery.</p>` : `<p>Gopal Studio posts the videos you schedule to your Facebook Page and the Instagram account linked to it.</p>${['You need a Facebook Page', 'Your Instagram must be a Professional account, linked to that Page', 'Facebook opens. Sign in there and allow access'].map((t, i) => `<div class="step"><i>${i + 1}</i><span>${t}</span></div>`).join('')}<p class="dim">It does not read your messages, and we never see your password. By connecting you agree to our <a href="${POLICY_URL}privacy.html" target="_blank" rel="noopener">Privacy Policy</a>.</p>`}<p class="err" role="alert"></p>${list ? '' : `<button class="btn ${m ? 'line' : ''}" data-act="metaon">${m ? 'Connect again' : 'Connect'}</button>`}${m && !list ? `<button class="link" data-act="metaoff">Disconnect</button><p class="dim small">To remove access fully, also remove Gopal Studio in Facebook under Settings, Business integrations.</p>` : ''}</section>`;
+  },
   key(id) {
     const s = SERVICES[id];
     return `<section class="page">${head(s.name, 'settings')}<p class="dim">Use your own ${s.name} account. ${s.name} bills you directly.</p>${[`Open the ${s.name} key page and sign in`, 'Create a key and copy it', 'Come back here and paste it'].map((t, i) => `<div class="step"><i>${i + 1}</i><span>${t}</span></div>`).join('')}<a class="btn line" href="${s.url}" target="_blank" rel="noopener">Open ${s.name}</a><form data-form="key" data-id="${id}">${field('key', S.keys[id] ? 'Replace your key' : 'Your key', 'type="password" required autocomplete="off" placeholder="Paste key here"')}<p class="dim small">Your key is saved encrypted on this phone and sent only to ${s.name}.</p><p class="err" role="alert"></p><button class="btn">Check and save</button></form>${S.keys[id] ? `<button class="link" data-act="unkey" data-id="${id}">Remove key</button>` : ''}</section>`;
@@ -103,16 +108,16 @@ const pages = {
   },
   sched(id) {
     const p = S.posts.find(x => x.id === id); if (!p) return pages.posts();
-    const c = S.sch, { name, blanks, days, past } = month(c.y, c.m), yt = S.yt && c.places.includes('YouTube');
+    const c = S.sch, { name, blanks, days, past } = month(c.y, c.m), yt = S.yt && c.places.includes('YouTube'), posted = p.posted || [], auto = meta.autoPlaces(PLACES, S.meta), self = [...(S.yt ? ['YouTube'] : []), ...auto];
     return `<section class="page">${head('Schedule', 'post-' + id)}<form data-form="sched" data-id="${id}"><div class="cal"><div class="bar2"><button type="button" class="icon" data-month="-1" aria-label="Previous month" ${past ? 'disabled style="opacity:.35"' : ''}>${ic.back}</button><h2>${name}</h2><button type="button" class="icon" data-month="1" aria-label="Next month">${ic.right}</button></div><div class="days">${['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'].map(d => `<span>${d}</span>`).join('')}${'<i></i>'.repeat(blanks)}${days.map(d => `<button type="button" data-day="${d.n}" aria-pressed="${c.y === c.py && c.m === c.pm && c.d === d.n}" ${d.old ? 'disabled' : ''}>${d.n}</button>`).join('')}</div></div>
     <label class="time" for="time"><span style="display:flex;gap:8px;align-items:center">${ic.clock}Time</span><input id="time" name="time" type="time" required value="${c.time}" data-time></label>
-    <div><p class="lab">Post to</p><div class="two" style="margin-top:6px">${PLACES.map(x => `<button type="button" class="chip" data-place="${x}" aria-pressed="${c.places.includes(x)}">${x}</button>`).join('')}</div></div>
-    ${yt ? `<label class="opt" style="display:flex;gap:12px;align-items:center"><input type="checkbox" data-kids ${c.kids ? 'checked' : ''}>This video is made for children</label>` : ''}${p.yt ? '<p>This video is already on YouTube and will publish by itself. To change its time or title there, use YouTube Studio.</p>' : ''}<p class="dim small">${S.yt ? 'YouTube posts by itself. For the others we' : 'We'} remind you at this time, and you share the video.</p><div class="bar" id="upbar" hidden><div></div></div><p class="err" role="alert"></p><button class="btn">${p.at ? 'Save changes' : 'Schedule post'}</button></form></section>`;
+    <div><p class="lab">Post to</p><div class="two" style="margin-top:6px">${PLACES.map(x => `<button type="button" class="chip" data-place="${x}" aria-pressed="${c.places.includes(x)}" ${posted.includes(x) ? 'disabled' : ''}>${x}${posted.includes(x) ? ' (posted)' : ''}</button>`).join('')}</div></div>
+    ${yt ? `<label class="opt" style="display:flex;gap:12px;align-items:center"><input type="checkbox" data-kids ${c.kids ? 'checked' : ''}>This video is made for children</label>` : ''}${p.yt ? '<p>This video is already on YouTube and will publish by itself. To change its time or title there, use YouTube Studio.</p>' : ''}<p class="dim small">${self.length ? self.join(' and ') + (self.length > 1 ? ' post by themselves.' : ' posts by itself.') + (self.length < PLACES.length ? ' For the others we' : '') : 'We'}${self.length < PLACES.length ? ' remind you at this time, and you share the video.' : ''}</p>${auto.length && p.aiVideo ? '<p class="dim small">On Facebook and Instagram we add "Made with AI" to the caption.</p>' : ''}<div class="bar" id="upbar" hidden><div></div></div><p class="err" role="alert"></p><button class="btn">${p.at ? 'Save changes' : 'Schedule post'}</button></form></section>`;
   },
 };
 
 let cur = '';
-const parent = { signup: 'welcome', forgot: 'login', password: 'settings', name: 'settings', remove: 'settings', key: 'settings', post: 'posts', sched: 'posts', report: 'posts', youtube: 'settings', create: 'home', posts: 'home', settings: 'home' };
+const parent = { signup: 'welcome', forgot: 'login', password: 'settings', name: 'settings', remove: 'settings', key: 'settings', post: 'posts', sched: 'posts', report: 'posts', youtube: 'settings', meta: 'settings', create: 'home', posts: 'home', settings: 'home' };
 function go(to) { if (S.busy) return; if (location.hash === '#' + to) draw(); else location.hash = to; }
 async function draw() {
   let r = location.hash.slice(1) || 'home';
@@ -124,12 +129,13 @@ async function draw() {
   if (k !== 'sched') S.sch = null; else if (S.sch?.id !== a) openSched(a);
   app.innerHTML = (Object.hasOwn(pages, k) && k !== 'fill' && (k !== 'key' || Object.hasOwn(SERVICES, a)) ? pages[k] : pages.home).call(pages, a);
   cur = r; scrollTo(0, keep);
+  if (k === 'home' || k === 'posts') readResults().catch(() => {});
   if (k === 'post') { const b = await get('videos', a), v = $('#view'); if (b && v) { const u = URL.createObjectURL(b); S.urls.push(u); v.src = u; } }
 }
 function openSched(id) {
   const p = S.posts.find(x => x.id === id); if (!p) return;
   const t = new Date(p.at && p.at > Date.now() ? p.at : new Date().setHours(19, 0, 0, 0) + 864e5), y = t.getFullYear(), m = t.getMonth();
-  S.sch = { id, y, m, py: y, pm: m, d: t.getDate(), time: t.toTimeString().slice(0, 5), places: [...(p.places || [])], kids: !!p.kids };
+  S.sch = { id, y, m, py: y, pm: m, d: t.getDate(), time: t.toTimeString().slice(0, 5), places: (p.places || []).filter(x => !p.posted?.includes(x)), kids: !!p.kids };
 }
 // Keeps what is typed on the edit page, whichever button is pressed.
 async function saveEdit() {
@@ -194,15 +200,54 @@ async function remind(p) {
   await L.schedule({ notifications: [{ id: noteId(p.id), title: 'Time to post', body: p.title, schedule: { at: new Date(p.at).toISOString(), allowWhileIdle: true }, extra: { id: p.id } }] });
   return true;
 }
+async function toCache(b, name) {
+  const size = 3 * 256 * 1024;
+  for (let i = 0; i < b.size; i += size) {
+    const data = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result.split(',')[1]); r.onerror = no; r.readAsDataURL(b.slice(i, i + size)); });
+    await cap.Filesystem[i ? 'appendFile' : 'writeFile']({ path: name, data, directory: 'CACHE' });
+  }
+}
+const video = async p => { const b = await get('videos', p.id); if (!b) throw new Error('This video is missing from the phone.'); return b; };
+const linked = place => place === 'Instagram' ? S.meta?.hasInstagram : S.meta?.connected;
+async function readMeta() { const a = META_ON && cap?.Publisher ? await cap.Publisher.account().catch(() => null) : null; S.meta = a?.connected ? a : null; }
+const seconds = b => new Promise(ok => { const v = document.createElement('video'), u = URL.createObjectURL(b), end = n => { URL.revokeObjectURL(u); ok(n); }; v.preload = 'metadata'; v.onloadedmetadata = () => end(v.duration); v.onerror = () => end(NaN); setTimeout(() => end(NaN), 8000); v.src = u; });
+const stopAuto = p => META_ON && cap?.Publisher ? cap.Publisher.cancel({ id: p.id }).catch(() => {}) : null;
+// Gives the video and its text to the phone, which posts it at the chosen time.
+async function setAuto(p, want) {
+  if (!want.length) { await stopAuto(p); return; }
+  if (!(await cap.Publisher.ready({ id: p.id })).ready) {
+    const b = await video(p), name = 'post-' + fileName(p.id, b.type);
+    if (b.size > 300 * 1048576) throw new Error('This video is too big. Use one under 300 MB.');
+    if (await seconds(b) < 3) throw new Error('This video is too short. It must be at least 3 seconds.');
+    await toCache(b, name);
+    await cap.Publisher.convert({ from: name, id: p.id });
+  }
+  const text = [fullText(p), p.aiVideo && 'Made with AI'].filter(Boolean).join('\n\n');
+  await cap.Publisher.schedule({ id: p.id, at: p.at, title: p.title, caption: text, ig: want.includes('Instagram'), fb: want.includes('Facebook') });
+}
+// Collects what the phone posted while the app was closed.
+async function readResults() {
+  if (!META_ON || !cap?.Publisher || S.busy) return;
+  const { posts } = await cap.Publisher.results(); let any = false;
+  for (const [id, r] of Object.entries(posts)) {
+    const p = S.posts.find(x => x.id === id);
+    if (p) { await put('posts', id, meta.settle(p, r)); await remind(p); any = true; }
+    await cap.Publisher.cancel({ id });
+  }
+  if (any && (cur === 'home' || cur === 'posts')) draw();
+}
+async function metaBack(url) {
+  if (!META_ON || !S.in || !meta.isBack(url)) return;
+  const v = await get('kv', 'metaWait'); await del('kv', 'metaWait');
+  if (!v) return; // an old link, already used
+  go('meta'); await draw();
+  try { const list = await meta.finish(url, v); if (list.length > 1) { S.pages = list; await draw(); } else await choosePage(list[0]); } catch (e) { fail(e); }
+}
+async function choosePage(p) { await cap.Publisher.connect(p); S.pages = null; await readMeta(); toast('Connected to ' + p.pageName); await draw(); }
 async function share(p) {
-  const b = await get('videos', p.id); if (!b) throw new Error('This video is missing from the phone.');
-  const name = fileName(p.id, b.type);
+  const b = await video(p), name = fileName(p.id, b.type);
   if (cap?.Share && cap?.Filesystem) {
-    const size = 3 * 256 * 1024;
-    for (let i = 0; i < b.size; i += size) {
-      const data = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result.split(',')[1]); r.onerror = no; r.readAsDataURL(b.slice(i, i + size)); });
-      await cap.Filesystem[i ? 'appendFile' : 'writeFile']({ path: name, data, directory: 'CACHE' });
-    }
+    await toCache(b, name);
     const { uri } = await cap.Filesystem.getUri({ path: name, directory: 'CACHE' });
     await cap.Share.share({ title: p.title, text: fullText(p), files: [uri] }).catch(e => { if (!/cancel/i.test(e.message)) throw e; });
   } else {
@@ -261,12 +306,18 @@ const forms = {
   },
   async edit(d, el) { await saveEdit(); go('sched-' + el.dataset.id); },
   async sched(d, el) {
+    await readResults(); // it may have been posted a moment ago
     const p = S.posts.find(x => x.id === el.dataset.id), c = S.sch, [h, min] = d.time.split(':'), at = new Date(c.py, c.pm, c.d, h, min).getTime(), places = PLACES.filter(x => c.places.includes(x));
+    if (p.done) { S.tab = 'done'; toast('This video is already posted'); return go('posts'); }
     if (at < Date.now() && at !== p.at) throw new Error('Please choose a time in the future.');
     if (!places.length) throw new Error('Please choose at least one place to post.');
     if (p.yt && at !== p.at) throw new Error('This video is already on YouTube. Change its time in YouTube Studio.');
     if (p.yt && !places.includes('YouTube')) places.push('YouTube');
-    Object.assign(p, { at, places, kids: c.kids, done: false, fail: '' }); await put('posts', p.id, p);
+    const posted = p.posted || [], auto = meta.autoPlaces(places, S.meta, posted);
+    if (auto.length && at < Date.now()) throw new Error('Please choose a time in the future.');
+    if (S.meta) try { S.busy = true; await setAuto({ ...p, at }, auto); } catch (e) { throw new Error(e.message + ' Nothing was scheduled.'); } finally { S.busy = false; }
+    Object.assign(p, { at, places: [...new Set([...posted, ...places])], auto, kids: c.kids, done: false, fail: '' }); await put('posts', p.id, p);
+    if (auto.length) await cap.LocalNotifications?.requestPermissions().catch(() => {}); // to say when it is posted
     if (S.yt && places.includes('YouTube') && !p.yt && at > Date.now()) {
       const bar = $('#upbar'); bar.hidden = false; S.busy = true;
       try {
@@ -288,17 +339,26 @@ const acts = {
   },
   nophotos() { S.photos = []; draw(); },
   fill: el => fillDetails(S.posts.find(p => p.id === el.dataset.id), $('#about').value.trim()),
+  async metaon() {
+    if (!cap?.Publisher) throw new Error('This works only in the Android app.');
+    const { verifier, url } = await meta.signIn(); await put('kv', 'metaWait', verifier); open(url, '_blank');
+  },
+  metapage: el => choosePage(S.pages[+el.dataset.i]),
+  async metaoff() {
+    for (const p of S.posts) if (p.auto?.length) { await stopAuto(p); p.auto = []; await put('posts', p.id, p); await remind(p); }
+    await cap.Publisher.disconnect(); await readMeta(); toast('Disconnected. We will remind you instead.'); go('settings');
+  },
   async yton() { await ytToken(true); S.yt = true; await put('kv', 'yt', true); toast('YouTube connected'); go('settings'); },
   async ytoff() { S.yt = false; await del('kv', 'yt'); go('settings'); },
   own: pickOwn, make: () => { S.draft = null; return make(); }, free: () => make(true), backcreate: () => { S.draft = null; location.replace('#create'); },
   async logout() { await auth.logOut(); location.hash = 'login'; location.reload(); },
-  async remove() { for (const p of S.posts) { await remind({ ...p, done: true }); await clearShared(p.id); } await wipe(); location.hash = 'welcome'; location.reload(); },
+  async remove() { for (const p of S.posts) { await stopAuto(p); await remind({ ...p, done: true }); await clearShared(p.id); } if (META_ON) await cap?.Publisher?.disconnect(); await wipe(); location.hash = 'welcome'; location.reload(); },
   async reset(el) { if (!el.dataset.sure) { el.dataset.sure = 1; el.textContent = 'Tap again to delete everything'; return; } await acts.remove(); },
   async unkey(el) { await delSecret(el.dataset.id); delete S.keys[el.dataset.id]; for (const k of ['script', 'video', 'voice']) if (S.form[k] === el.dataset.id) S.form[k] = { script: '', video: 'text', voice: 'none' }[k]; go('settings'); },
   async share(el) { await saveEdit(); await share(S.posts.find(p => p.id === el.dataset.id)); },
   async again(el) { await saveEdit(); const p = S.posts.find(x => x.id === el.dataset.id); Object.assign(S.form, p.form); for (const [k, no] of [['script', ''], ['video', 'text'], ['voice', 'none']]) if (SERVICES[S.form[k]] && !S.keys[S.form[k]]) S.form[k] = no; go('create'); },
-  async done(el) { const p = S.posts.find(x => x.id === el.dataset.id); p.done = true; await put('posts', p.id, p); await remind(p); S.tab = 'done'; go('posts'); },
-  async drop(el) { if (!el.dataset.sure) { el.dataset.sure = 1; el.textContent = 'Tap again to delete'; return; } const p = S.posts.find(x => x.id === el.dataset.id); await remind({ ...p, done: true }); await del('posts', p.id); await del('videos', p.id); await clearShared(p.id); S.posts = S.posts.filter(x => x !== p); go('posts'); },
+  async done(el) { const p = S.posts.find(x => x.id === el.dataset.id); p.done = true; p.auto = []; await stopAuto(p); await put('posts', p.id, p); await remind(p); S.tab = 'done'; go('posts'); },
+  async drop(el) { if (!el.dataset.sure) { el.dataset.sure = 1; el.textContent = 'Tap again to delete'; return; } const p = S.posts.find(x => x.id === el.dataset.id); await stopAuto(p); await remind({ ...p, done: true }); await del('posts', p.id); await del('videos', p.id); await clearShared(p.id); S.posts = S.posts.filter(x => x !== p); go('posts'); },
 };
 document.addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b || b.disabled) return; const d = b.dataset;
@@ -327,5 +387,12 @@ S.acct = !!me; S.in = !!me?.in; S.name = me?.name || old?.name || ''; S.email = 
 for (const k of Object.keys(SERVICES)) if (await getSecret(k).catch(() => null)) S.keys[k] = true;
 S.always = !!(await get('kv', 'always'));
 S.yt = YOUTUBE_ON && !!(await get('kv', 'yt'));
+await readMeta();
 S.posts = (await all('posts')).sort((a, b) => b.made - a.made);
 draw();
+if (META_ON && cap?.App) {
+  await readResults().catch(() => {});
+  cap.App.addListener('appUrlOpen', e => metaBack(e.url));
+  cap.App.addListener('appStateChange', e => { if (e.isActive) readResults().catch(() => {}); });
+  metaBack((await cap.App.getLaunchUrl())?.url);
+}

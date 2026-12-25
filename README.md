@@ -9,6 +9,7 @@ Make short videos and schedule them for Instagram, Facebook and YouTube.
 - Choose the apps yourself, or use Auto
 - Schedule, get a reminder, and share with one tap
 - YouTube scheduled upload without a server (see [YouTube setup](docs/YOUTUBE-SETUP.md))
+- Facebook Page and Instagram posting from the phone at the chosen time (see [Meta setup](docs/META-SETUP.md)); off until the Meta app exists
 
 ## Not built yet
 - Automatic posting to Instagram and Facebook (needs a small server and approved developer apps)

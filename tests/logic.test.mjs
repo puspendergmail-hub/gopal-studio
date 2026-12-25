@@ -41,3 +41,34 @@ test('wrong passwords wait longer', async () => { const { waitFor } = await impo
 test('own lines become scenes', () => assert.equal(ownScript('t', 'a\n\n b ').scenes.length, 2));
 test('scene times fill the video', () => { const t = timings([{ say: 'short' }, { say: 'a much longer line here' }], 15); assert.ok(Math.abs(t[1].start + t[1].dur - 15) < 1e-9); });
 test('finds the video in a Gemini reply', () => assert.equal(findVideo({ steps: [{ type: 'user_input', content: [] }, { type: 'model_output', content: [{ type: 'video', data: 'AA' }] }] }).data, 'AA'));
+
+test('Facebook and Instagram: who posts and what happened', async () => {
+  const { autoPlaces, settle, isBack } = await import('../www/js/meta.js'), all = ['Instagram', 'Facebook', 'YouTube'];
+  assert.deepEqual(autoPlaces(all, null), []);
+  assert.deepEqual(autoPlaces(all, { connected: true, hasInstagram: false }), ['Facebook']);
+  assert.deepEqual(autoPlaces(all, { connected: true, hasInstagram: true }, ['Instagram']), ['Facebook']);
+  assert.equal(needsPerson({ at: 1, places: ['Instagram', 'Facebook'], auto: ['Facebook'], posted: ['Instagram'] }), false);
+  assert.equal(needsPerson({ at: 1, places: ['Instagram', 'YouTube'], auto: ['Instagram'] }), true);
+  const half = settle({ places: ['Instagram', 'Facebook'], auto: ['Instagram', 'Facebook'] }, { ig: 'ok', fb: 'Too short' });
+  assert.deepEqual([half.posted, half.done, half.fail], [['Instagram'], false, 'Facebook: Too short']);
+  assert.equal(settle(half, { ig: '', fb: 'ok' }).done, true);
+  assert.equal(settle({ places: ['Instagram', 'YouTube'] }, { ig: 'ok' }).done, false);
+  assert.ok(isBack('gopalstudio://meta?b=x')); assert.ok(!isBack('https://x/meta?b=x'));
+});
+test('sign-in helper gives access only to the phone that asked', async () => {
+  const { default: w } = await import('../server/worker.js'), { createHash } = await import('node:crypto');
+  const env = { APP_ID: '1', APP_SECRET: 'shh' }, real = globalThis.fetch, calls = [], v = 'verifier', state = createHash('sha256').update(v).digest('base64url');
+  globalThis.fetch = async u => { calls.push(String(u)); return Response.json(String(u).includes('me/accounts') ? { data: [{ id: '3', name: 'P', access_token: 'PT', instagram_business_account: { id: '5', username: 'ig' } }] } : { access_token: 'UT' }); };
+  try {
+    const html = await (await w.fetch(new Request(`https://w.dev/callback?code=C&state=${state}`), env)).text(), b = html.match(/b=([\w-]+)#Intent/)[1];
+    assert.ok(!html.includes('code=C')); assert.ok(html.includes('package=com.gopalstudio.app'));
+    const ask = body => w.fetch(new Request('https://w.dev/token', { method: 'POST', body: JSON.stringify(body) }), env);
+    assert.equal((await ask({ b, v: 'wrong' })).status, 400); assert.equal((await ask({ b: 'AAAA' + b, v })).status, 400); assert.equal((await ask({})).status, 400); assert.equal(calls.length, 0);
+    const ok = await ask({ b, v }), text = await ok.text();
+    assert.deepEqual(JSON.parse(text).pages, [{ pageId: '3', pageName: 'P', token: 'PT', igId: '5', igName: 'ig' }]);
+    assert.equal(calls.length, 3); assert.ok(calls[0].includes('redirect_uri=https%3A%2F%2Fw.dev%2Fcallback')); assert.ok(!text.includes('shh') && !text.includes('UT'));
+    assert.ok((await (await w.fetch(new Request('https://w.dev/callback?error=access_denied&state="><script>'), env)).text()).includes('meta?e=1#'));
+    globalThis.fetch = async () => Response.json({ error: { message: 'secret detail' } }, { status: 400 });
+    assert.equal(await (await ask({ b, v })).text(), '{"error":"meta"}');
+  } finally { globalThis.fetch = real; }
+});

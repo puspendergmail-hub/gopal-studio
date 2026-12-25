@@ -1,6 +1,6 @@
 export const isDue = (p, now = Date.now()) => Boolean(p.at && !p.done && p.at <= now);
-// False when YouTube is the only place and it will publish by itself.
-export const needsPerson = p => Boolean(p.at && !(p.yt && (p.places || []).every(x => x === 'YouTube')));
+// False when every place is posted already or will post by itself.
+export const needsPerson = p => Boolean(p.at && !((p.places || []).length && p.places.every(x => (x === 'YouTube' && p.yt) || p.auto?.includes(x) || p.posted?.includes(x))));
 export const fmt = t => new Date(t).toLocaleString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 export const fullText = p => [p.caption, p.tags].filter(Boolean).join('\n\n');
 // One calendar month, weeks starting on Sunday. Days before today cannot be chosen.

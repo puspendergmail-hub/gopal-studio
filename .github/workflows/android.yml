@@ -7,6 +7,10 @@ on:
         description: Turn on YouTube in this test APK (test users only)
         type: boolean
         default: false
+      meta:
+        description: Turn on Facebook and Instagram in this test APK (people with a role in the Meta app only)
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -22,11 +26,14 @@ jobs:
       - name: Turn on YouTube for this test APK
         if: github.event_name == 'workflow_dispatch' && inputs.youtube
         run: sed -i 's/YOUTUBE_ON = false/YOUTUBE_ON = true/' www/js/config.js
+      - name: Turn on Facebook and Instagram for this test APK
+        if: github.event_name == 'workflow_dispatch' && inputs.meta
+        run: sed -i 's/META_ON = false/META_ON = true/' www/js/config.js
       - run: npm install
       - run: npm test
       - run: npm run android
       - name: Check that the Android code compiles
-        run: cd android && ./gradlew :app:compileDebugJavaWithJavac --no-daemon
+        run: cd android && ./gradlew :app:testDebugUnitTest --no-daemon
       - name: Use our own test signing key (Google knows its SHA-1)
         if: github.event_name == 'workflow_dispatch'
         env:
