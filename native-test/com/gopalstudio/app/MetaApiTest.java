@@ -13,7 +13,7 @@ public class MetaApiTest {
 
     @Before public void up() throws Exception {
         s = new MockWebServer(); s.start(); String u = s.url("/").toString(); api = new MetaApi(u, u, "TOK");
-        f = File.createTempFile("v", ".mp4"); Files.write(f.toPath(), "video".getBytes());
+        f = File.createTempFile("vidv", ".mp4"); Files.write(f.toPath(), "video".getBytes());
     }
     @After public void down() throws Exception { s.shutdown(); f.delete(); }
     void reply(int code, String body) { s.enqueue(new MockResponse().setResponseCode(code).setBody(body)); }

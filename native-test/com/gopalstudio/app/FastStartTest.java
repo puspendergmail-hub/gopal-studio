@@ -19,7 +19,7 @@ public class FastStartTest {
         byte[] ftyp = box("ftyp", new byte[8]), mdat = box("mdat", "HELLO".getBytes());
         byte[] stco = box("stco", ByteBuffer.allocate(12).putInt(0).putInt(1).putInt(ftyp.length + 8).array());
         byte[] moov = box("moov", box("mvhd", new byte[4]), box("trak", box("mdia", box("minf", box("stbl", stco)))));
-        File a = File.createTempFile("a", ".mp4"), b = File.createTempFile("b", ".mp4"), c = File.createTempFile("c", ".mp4");
+        File a = File.createTempFile("vida", ".mp4"), b = File.createTempFile("vidb", ".mp4"), c = File.createTempFile("vidc", ".mp4");
         Files.write(a.toPath(), join(ftyp, mdat, moov));
         assertTrue(FastStart.write(a, b));
         byte[] r = Files.readAllBytes(b.toPath());
