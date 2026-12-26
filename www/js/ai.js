@@ -1,4 +1,4 @@
-import { GEMINI_TEXT_MODEL, GEMINI_VIDEO_MODEL, CLAUDE_MODEL, ELEVEN_MODEL } from './config.js';
+import { GEMINI_TEXT_MODEL, GEMINI_SPARE_MODEL, GEMINI_VIDEO_MODEL, CLAUDE_MODEL, ELEVEN_MODEL } from './config.js';
 
 const G = 'https://generativelanguage.googleapis.com/v1beta';
 const claudeHead = key => ({ 'x-api-key': key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' });
@@ -12,10 +12,17 @@ export const SERVICES = {
 // The phone cuts a long request when the person opens another app. Wait until they are back, then ask once more.
 // Only for writing text: a paid video must never be ordered twice.
 async function steady(url, opts) {
-  try { return await fetch(url, opts); } catch {
-    if (globalThis.document?.hidden) await new Promise(done => document.addEventListener('visibilitychange', done, { once: true }));
-    await new Promise(done => setTimeout(done, 1500));
-    return fetch(url, opts);
+  const nap = ms => new Promise(done => setTimeout(done, ms));
+  for (let turn = 0; ; turn++) {
+    let r;
+    try { r = await fetch(url, opts); } catch (e) {
+      if (turn) throw e;
+      if (globalThis.document?.hidden) await new Promise(done => document.addEventListener('visibilitychange', done, { once: true }));
+      await nap(1500); continue;
+    }
+    if (turn > 1 || (r.status !== 503 && r.status !== 529)) return r;
+    await nap(4000 * (turn + 1)); // the AI is busy: wait a little
+    if (turn) url = url.replace(GEMINI_TEXT_MODEL, GEMINI_SPARE_MODEL); // last try with the smaller, less busy model
   }
 }
 async function ok(p, who) {
@@ -26,6 +33,7 @@ async function ok(p, who) {
   const why = j.error?.message || j.detail?.message || '';
   if (r.status === 401 || (r.status === 400 && /api key/i.test(why))) throw new Error(`${who} did not accept your key. Please add it again.`);
   if (r.status === 429) throw new Error(`Your ${who} limit is used up. Try later, or turn on billing at ${who}.`);
+  if (r.status === 503 || r.status === 529) throw new Error(`${who} is very busy right now. Please try again in a few minutes.`);
   throw new Error(`${who} said: ${why || 'error ' + r.status}`);
 }
 export const checkKey = (id, key) => ok(SERVICES[id].check(key), SERVICES[id].name);

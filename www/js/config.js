@@ -20,6 +20,7 @@ export const META_SERVER = 'https://gopal-studio.gujjarpushu92.workers.dev'; // 
 export const META_APPROVED = false;
 
 export const GEMINI_TEXT_MODEL = 'gemini-flash-latest';
+export const GEMINI_SPARE_MODEL = 'gemini-flash-lite-latest'; // when the main one is busy
 export const GEMINI_VIDEO_MODEL = 'gemini-omni-1.1-flash';
 export const GEMINI_VIDEO_USD_PER_SEC = 0.10; // 720p; check ai.google.dev/pricing before release
 export const CLAUDE_MODEL = 'claude-haiku-5-5';
