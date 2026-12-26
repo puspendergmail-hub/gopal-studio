@@ -2,6 +2,8 @@
 name = "gopal-studio"
 main = "server/worker.js"
 compatibility_date = "2026-10-01"
+workers_dev = true
+preview_urls = false
 
 [vars]
 APP_ID = "1643954193625669"
