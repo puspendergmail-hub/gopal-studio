@@ -1,0 +1,36 @@
+name: Install test
+# Installs an older test APK on an emulator, updates it to a newer one and opens it.
+on:
+  push:
+    paths: ['.github/install-test.env', '.github/workflows/install-test.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  install:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix: { api: [34, 36] }
+    steps:
+      - uses: actions/checkout@v4
+      - run: cat .github/install-test.env >> "$GITHUB_ENV"
+      - uses: actions/download-artifact@v4
+        with: { name: gopal-studio-apk, path: old, run-id: '${{ env.OLD_RUN }}', github-token: '${{ github.token }}' }
+      - uses: actions/download-artifact@v4
+        with: { name: gopal-studio-apk, path: new, run-id: '${{ env.NEW_RUN }}', github-token: '${{ github.token }}' }
+      - name: Look inside both APKs
+        run: |
+          T=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
+          for v in old new; do echo "== $v"; $T/apksigner verify --print-certs $v/app-debug.apk | grep SHA-1; $T/aapt2 dump badging $v/app-debug.apk | grep -E "^package|sdkVersion|targetSdk|native|uses-permission|testOnly"; done
+          $T/aapt2 dump xmltree --file AndroidManifest.xml new/app-debug.apk | grep -iE "testOnly|E: (activity|receiver|provider|service)|scheme|host" | head -60
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          arch: x86_64
+          target: google_apis
+          script: bash .github/install-test.sh
