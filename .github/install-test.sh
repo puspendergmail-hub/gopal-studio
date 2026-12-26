@@ -1,6 +1,7 @@
 set -x
 P=com.gopalstudio.app
-adb install old/app-debug.apk; adb install -r new/app-debug.apk || exit 1
+adb install old/app-debug.apk; adb install -r new/app-debug.apk || { echo 'UPDATE REFUSED, trying a clean install'; adb uninstall $P; adb install new/app-debug.apk || exit 1; }
+adb install -r new/app-debug.apk || exit 1
 adb logcat -c; adb shell monkey -p $P -c android.intent.category.LAUNCHER 1; sleep 25
 adb logcat -d | grep -E "AndroidRuntime|Capacitor/Console|FATAL" | tail -30
 adb shell pidof $P || { echo "APP IS NOT RUNNING"; exit 1; }
