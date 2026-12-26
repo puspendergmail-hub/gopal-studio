@@ -66,8 +66,11 @@ test('sign-in helper gives access only to the phone that asked', async () => {
     assert.equal((await ask({ b, v: 'wrong' })).status, 400); assert.equal((await ask({ b: 'AAAA' + b, v })).status, 400); assert.equal((await ask({})).status, 400); assert.equal(calls.length, 0);
     const ok = await ask({ b, v }), text = await ok.text();
     assert.deepEqual(JSON.parse(text).pages, [{ pageId: '3', pageName: 'P', token: 'PT', igId: '5', igName: 'ig' }]);
-    assert.equal(calls.length, 3); assert.ok(calls[0].includes('redirect_uri=https%3A%2F%2Fw.dev%2Fcallback')); assert.ok(!text.includes('shh') && !text.includes('UT'));
+    assert.equal(calls.length, 4); assert.ok(calls[0].includes('redirect_uri=https%3A%2F%2Fw.dev%2Fcallback')); assert.ok(!text.includes('shh') && !text.includes('UT'));
     assert.ok((await (await w.fetch(new Request('https://w.dev/callback?error=access_denied&state="><script>'), env)).text()).includes('meta?e=1#'));
+    // A Page owned by a business portfolio: not in the list, but named by the sign-in.
+    globalThis.fetch = async u => { const p = new URL(u).pathname; return Response.json(p.endsWith('me/accounts') ? { data: [] } : p.endsWith('debug_token') ? { data: { granular_scopes: [{ scope: 'pages_show_list', target_ids: ['8'] }, { scope: 'instagram_basic', target_ids: ['5'] }] } } : p.endsWith('/8') ? { id: '8', name: 'Biz', access_token: 'BT', instagram_business_account: { id: '5', username: 'ig' } } : { access_token: 'UT' }); };
+    assert.deepEqual(JSON.parse(await (await ask({ b, v })).text()).pages, [{ pageId: '8', pageName: 'Biz', token: 'BT', igId: '5', igName: 'ig' }]);
     globalThis.fetch = async () => Response.json({ error: { message: 'secret detail' } }, { status: 400 });
     assert.equal(await (await ask({ b, v })).text(), '{"error":"meta"}');
   } finally { globalThis.fetch = real; }
