@@ -14,7 +14,7 @@ export const YOUTUBE_APPROVED = false;
 // The App Secret is never written here: it lives only in Cloudflare.
 export const META_ON = false;
 export const META_APP_ID = '1643954193625669';
-export const META_CONFIG_ID = ''; // only if the Meta app uses "Facebook Login for Business" configurations
+export const META_CONFIG_ID = '1193867566440143'; // the "Gopal Studio Login" configuration: it holds the five permissions
 export const META_SERVER = 'https://gopal-studio.gujjarpushu92.workers.dev'; // also in connect-src in index.html
 // true only after Meta approves the app (App Review). Until then only people with a role in the Meta app can connect.
 export const META_APPROVED = false;
