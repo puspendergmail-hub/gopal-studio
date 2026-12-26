@@ -37,7 +37,8 @@ async function pages(env, { b, v }, origin) {
   return (list.data || []).filter(p => p.access_token).map(p => ({ pageId: p.id, pageName: p.name, token: p.access_token, igId: p.instagram_business_account?.id || '', igName: p.instagram_business_account?.username || '' }));
 }
 export default {
-  async fetch(req, env) {
+  async fetch(req, raw) {
+    const env = { APP_ID: raw.APP_ID, APP_SECRET: raw.APP_SECRET?.trim() }; // a space is easy to paste by mistake
     const u = new URL(req.url);
     if (u.pathname === '/callback' && req.method === 'GET') {
       const code = u.searchParams.get('code'), state = u.searchParams.get('state') || '';
@@ -52,8 +53,10 @@ export default {
       try { const d = JSON.parse(text); return json(200, { pages: await pages(env, { b: String(d.b), v: String(d.v) }, u.origin) }); }
       catch (e) { return json(400, { error: e.message === 'meta' ? 'meta' : 'old' }); }
     }
-    // Says only whether the two settings are filled in, never what they are.
-    const ready = /^\d+$/.test(env.APP_ID || '') && /^[0-9a-f]{32}$/.test(env.APP_SECRET || '');
-    return new Response(u.pathname === '/' ? (ready ? 'Gopal Studio is ready' : 'Gopal Studio needs its settings') : 'Not found', { status: u.pathname === '/' ? 200 : 404 });
+    // Says only what still has to be filled in, never what the values are.
+    if (u.pathname !== '/') return new Response('Not found', { status: 404 });
+    const k = env.APP_SECRET;
+    return new Response(!/^\d+$/.test(env.APP_ID || '') ? 'APP_ID is missing' : k === undefined ? 'APP_SECRET is missing (check the name)' : !k ? 'APP_SECRET is empty'
+      : k.length < 32 ? 'APP_SECRET is too short' : k.length > 32 ? 'APP_SECRET is too long' : !/^[0-9a-f]+$/.test(k) ? 'APP_SECRET has a wrong letter' : 'Gopal Studio is ready');
   },
 };
