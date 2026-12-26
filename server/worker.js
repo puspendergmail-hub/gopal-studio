@@ -56,10 +56,6 @@ export default {
       catch (e) { return json(400, { error: e.message === 'meta' ? 'meta' : 'old' }); }
     }
     // Says only what still has to be filled in, never what the values are.
-    if (u.pathname === '/check') { // for setup only, removed right after
-      const r = await fetch(GRAPH + 'oauth/access_token?' + new URLSearchParams({ client_id: env.APP_ID, client_secret: env.APP_SECRET, grant_type: 'client_credentials' }));
-      return new Response(r.ok ? 'Meta accepts the secret' : 'Meta does not accept the secret');
-    }
     if (u.pathname !== '/') return new Response('Not found', { status: 404 });
     const k = env.APP_SECRET;
     return new Response(!/^\d+$/.test(env.APP_ID || '') ? 'APP_ID is missing' : k === undefined ? 'APP_SECRET is missing (check the name)' : !k ? 'APP_SECRET is empty'
