@@ -40,10 +40,14 @@ jobs:
           KEY: ${{ secrets.TEST_KEYSTORE }}
         run: |
           test -n "$KEY" || { echo "::error::Add the TEST_KEYSTORE secret first (docs/YOUTUBE-SETUP.md)"; exit 1; }
-          mkdir -p ~/.android && echo "$KEY" | base64 -d > ~/.android/debug.keystore
+          echo "$KEY" | base64 -d > "$RUNNER_TEMP/test.keystore"
       - name: Build test APK
         if: github.event_name == 'workflow_dispatch'
-        run: cd android && ./gradlew assembleDebug --no-daemon
+        run: |
+          cd android && ./gradlew assembleDebug --no-daemon -Pandroid.injected.signing.store.file="$RUNNER_TEMP/test.keystore" -Pandroid.injected.signing.store.password=android -Pandroid.injected.signing.key.alias=androiddebugkey -Pandroid.injected.signing.key.password=android
+          # The key must stay the same, or phones refuse the update and Google sign-in stops working.
+          "$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)/apksigner" verify --print-certs app/build/outputs/apk/debug/app-debug.apk | tee /tmp/certs
+          grep -qi 57c09c30280f7b8b7a032f64e58307f9e9ca7f3c /tmp/certs
       - uses: actions/upload-artifact@v4
         if: github.event_name == 'workflow_dispatch'
         with:
