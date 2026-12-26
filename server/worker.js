@@ -52,6 +52,8 @@ export default {
       try { const d = JSON.parse(text); return json(200, { pages: await pages(env, { b: String(d.b), v: String(d.v) }, u.origin) }); }
       catch (e) { return json(400, { error: e.message === 'meta' ? 'meta' : 'old' }); }
     }
-    return new Response('Gopal Studio', { status: u.pathname === '/' ? 200 : 404 });
+    // Says only whether the two settings are filled in, never what they are.
+    const ready = /^\d+$/.test(env.APP_ID || '') && /^[0-9a-f]{32}$/.test(env.APP_SECRET || '');
+    return new Response(u.pathname === '/' ? (ready ? 'Gopal Studio is ready' : 'Gopal Studio needs its settings') : 'Not found', { status: u.pathname === '/' ? 200 : 404 });
   },
 };
