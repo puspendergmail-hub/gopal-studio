@@ -122,3 +122,6 @@ nav .plus{width:28px;height:28px;border-radius:50%;background:var(--orange);colo
 #toast{position:fixed;left:20px;right:20px;top:calc(14px + env(safe-area-inset-top));max-width:480px;margin:auto;background:var(--ink);color:#fff;border-radius:16px;padding:14px 18px;font-weight:600;z-index:9;opacity:0;transform:translateY(-12px);pointer-events:none;transition:.2s}
 #toast.show{opacity:1;transform:none}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* Keeps the page from showing under the phone's clock and battery while scrolling. */
+body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top);background:#FAFAFF;z-index:8}

@@ -378,7 +378,7 @@ document.addEventListener('submit', async e => {
   try { await forms[f.dataset.form](Object.fromEntries(new FormData(f)), f); } catch (err) { if (x) x.textContent = err.message; else toast(err.message); }
   b.disabled = false; b.textContent = t;
 });
-addEventListener('hashchange', draw);
+addEventListener('hashchange', () => { if (!(S.busy && cur === 'making')) draw(); }); // do not wipe the steps while working
 cap?.App?.addListener('backButton', () => { if (S.busy) return; const [k, id] = cur.split('-'); if (k === 'sched' || k === 'report') go('post-' + id); else if (parent[k]) go(parent[k]); else cap.App.exitApp(); });
 cap?.LocalNotifications?.addListener('localNotificationActionPerformed', n => go('post-' + n.notification.extra.id));
 
