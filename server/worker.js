@@ -38,7 +38,9 @@ async function pages(env, { b, v }, origin) {
 }
 export default {
   async fetch(req, raw) {
-    const env = { APP_ID: raw.APP_ID, APP_SECRET: raw.APP_SECRET?.trim() }; // a space is easy to paste by mistake
+    // Typed on a phone: allow a spelling slip at the end of the name, and spaces around the value.
+    const name = raw.APP_SECRET ? 'APP_SECRET' : Object.keys(raw).find(k => /^\s*APP_SE/i.test(k));
+    const env = { APP_ID: raw.APP_ID, APP_SECRET: name && String(raw[name]).trim() };
     const u = new URL(req.url);
     if (u.pathname === '/callback' && req.method === 'GET') {
       const code = u.searchParams.get('code'), state = u.searchParams.get('state') || '';
