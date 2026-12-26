@@ -33,8 +33,13 @@ async function pages(env, { b, v }, origin) {
   const app = { client_id: env.APP_ID, client_secret: env.APP_SECRET };
   const short = await graph('oauth/access_token', { ...app, redirect_uri: origin + '/callback', code });
   const long = await graph('oauth/access_token', { ...app, grant_type: 'fb_exchange_token', fb_exchange_token: short.access_token });
-  const list = await graph('me/accounts', { fields: 'id,name,access_token,instagram_business_account{id,username}', limit: '100', access_token: long.access_token });
-  return (list.data || []).filter(p => p.access_token).map(p => ({ pageId: p.id, pageName: p.name, token: p.access_token, igId: p.instagram_business_account?.id || '', igName: p.instagram_business_account?.username || '' }));
+  const fields = 'id,name,access_token,instagram_business_account{id,username}', t = long.access_token;
+  const found = new Map(((await graph('me/accounts', { fields, limit: '100', access_token: t })).data || []).map(p => [p.id, p]));
+  // A Page inside a business portfolio is often left out of that list. The sign-in itself says which Pages were chosen.
+  const info = await graph('debug_token', { input_token: t, access_token: env.APP_ID + '|' + env.APP_SECRET });
+  const chosen = new Set((info.data?.granular_scopes || []).filter(x => x.scope.startsWith('pages_')).flatMap(x => x.target_ids || []));
+  for (const id of [...chosen].slice(0, 20)) if (/^\d+$/.test(id) && !found.has(id)) try { found.set(id, await graph(id, { fields, access_token: t })); } catch { /* not a Page we may use */ }
+  return [...found.values()].filter(p => p.access_token).map(p => ({ pageId: p.id, pageName: p.name, token: p.access_token, igId: p.instagram_business_account?.id || '', igName: p.instagram_business_account?.username || '' }));
 }
 export default {
   async fetch(req, raw) {
