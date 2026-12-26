@@ -15,7 +15,7 @@ export const YOUTUBE_APPROVED = false;
 export const META_ON = false;
 export const META_APP_ID = '1643954193625669';
 export const META_CONFIG_ID = ''; // only if the Meta app uses "Facebook Login for Business" configurations
-export const META_SERVER = ''; // like https://gopal-studio.name.workers.dev (also add it to connect-src in index.html)
+export const META_SERVER = 'https://gopal-studio.gujjarpushu92.workers.dev'; // also in connect-src in index.html
 // true only after Meta approves the app (App Review). Until then only people with a role in the Meta app can connect.
 export const META_APPROVED = false;
 
