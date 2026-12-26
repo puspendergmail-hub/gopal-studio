@@ -1,0 +1,7 @@
+# Cloudflare reads this. APP_SECRET is not here: add it in the Cloudflare dashboard as a Secret.
+name = "gopal-studio"
+main = "worker.js"
+compatibility_date = "2026-10-01"
+
+[vars]
+APP_ID = "1643954193625669"

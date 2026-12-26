@@ -13,7 +13,7 @@ export const YOUTUBE_APPROVED = false;
 // Facebook and Instagram posting. Turn on only after docs/META-SETUP.md is finished. These three are public values.
 // The App Secret is never written here: it lives only in Cloudflare.
 export const META_ON = false;
-export const META_APP_ID = '';
+export const META_APP_ID = '1643954193625669';
 export const META_CONFIG_ID = ''; // only if the Meta app uses "Facebook Login for Business" configurations
 export const META_SERVER = ''; // like https://gopal-studio.name.workers.dev (also add it to connect-src in index.html)
 // true only after Meta approves the app (App Review). Until then only people with a role in the Meta app can connect.
