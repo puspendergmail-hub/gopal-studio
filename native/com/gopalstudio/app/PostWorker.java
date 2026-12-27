@@ -41,7 +41,7 @@ public class PostWorker extends Worker {
             j.put("running", 0);
             j.put("tries", j.optInt("tries") + 1);
             if (again && j.optInt("tries") >= MAX_TRIES) {
-                for (String k : new String[] { "ig", "fb" }) if (waiting(j, k)) j.put(k + "Result", "The internet did not work at the time");
+                for (String k : new String[] { "ig", "fb" }) if (waiting(j, k)) j.put(k + "Result", j.optString(k + "Last", "The internet did not work at the time"));
                 again = false;
             }
             if (!again) j.put("finished", true);
@@ -70,12 +70,15 @@ public class PostWorker extends Worker {
             try {
                 if (!f.isFile()) throw new MetaApi.Refused("The video file is missing");
                 boolean done = k.equals("ig") ? instagram(c, id, j, a, api, f) : facebook(c, id, j, a, api, f);
-                if (!done) return true;
+                if (!done) { j.put(k + "Last", "Instagram did not finish preparing the video"); return true; }
                 result = "ok";
             } catch (MetaApi.Refused e) {
                 result = e.getMessage();
             } catch (IOException e) {
-                if (!j.optBoolean(k + "Publishing")) return true;
+                if (!j.optBoolean(k + "Publishing")) {
+                    j.put(k + "Last", e.getMessage() != null && e.getMessage().startsWith("Meta was busy") ? e.getMessage() : "The internet did not work at the time");
+                    return true;
+                }
                 result = "It may already be posted. Please check before you post again";
             }
         }

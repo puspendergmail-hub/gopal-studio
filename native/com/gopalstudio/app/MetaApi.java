@@ -33,8 +33,9 @@ class MetaApi {
     void igUpload(String container, File file) throws IOException, Refused { send(upload + "ig-api-upload/" + VERSION + "/" + container, file); }
     /** True when ready to publish, false while Meta is still working on it. */
     boolean igReady(String container) throws IOException, Refused {
-        String s = call("GET", graph + VERSION + "/" + container + "?fields=status_code", null).optString("status_code");
-        if (s.equals("ERROR")) throw new Refused("Instagram could not use this video");
+        JSONObject j = call("GET", graph + VERSION + "/" + container + "?fields=status_code,status", null);
+        String s = j.optString("status_code"), why = j.optString("status");
+        if (s.equals("ERROR")) throw new Refused("Instagram could not use this video" + (why.isEmpty() ? "" : ". " + (why.length() > 160 ? why.substring(0, 160) : why)));
         if (s.equals("EXPIRED")) throw new Refused("Instagram took too long with this video");
         return s.equals("FINISHED") || s.equals("PUBLISHED");
     }
@@ -105,7 +106,7 @@ class MetaApi {
             try { j = new JSONObject(out.toString("UTF-8")); } catch (JSONException e) { j = new JSONObject(); }
             JSONObject err = j.optJSONObject("error");
             if (code < 400 && err == null) return j;
-            if (code >= 500 || (err != null && err.optBoolean("is_transient"))) throw new IOException("Meta is busy");
+            if (code >= 500 || (err != null && err.optBoolean("is_transient"))) throw new IOException("Meta was busy (" + (err == null ? code : err.optInt("code")) + ")");
             if (err != null && err.optInt("code") == 190) throw new Refused("Please connect Facebook and Instagram again");
             String why = err == null ? "" : err.optString("error_user_msg", err.optString("message"));
             throw new Refused(why.isEmpty() ? "Meta did not accept this post" : why.length() > 200 ? why.substring(0, 200) : why);
