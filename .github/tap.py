@@ -13,10 +13,8 @@ def find(name, cls=''):
     print('NOT FOUND', name, [n[0] for n in nodes()][:40]); sys.exit(1)
 tap(find('Get started'))
 find('Create account')
-for i, v in enumerate(['Asha', 'a@gmail.com', 'longpass1', 'longpass1']):
-    e = [b for t, c, b in nodes() if 'EditText' in c]
-    tap(e[i]); sh(f'input text {v}'); time.sleep(1); sh('input keyevent 111'); time.sleep(1)
-b = [b for t, c, b in nodes() if t.strip() == 'Create account' and 'Button' in c]
-if not b: sh('input swipe 500 1500 500 500'); time.sleep(1); b = [find('Create account', 'Button')]
-tap(b[-1]); time.sleep(30)
+tap([b for t, c, b in nodes() if 'EditText' in c][0])
+for v in ['Asha', 'a@gmail.com', 'longpass1', 'longpass1']:
+    sh(f'input text {v}'); time.sleep(1); sh('input keyevent 61'); time.sleep(1)  # Tab goes to the next box
+sh('input keyevent 66'); time.sleep(35)  # Tab ended on the button, Enter presses it
 print('SCREEN', [n for n in nodes() if n[0].strip()][:40])
