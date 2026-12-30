@@ -8,4 +8,8 @@ adb shell pidof $P || { echo "APP IS NOT RUNNING"; exit 1; }
 adb shell am start -W -a android.intent.action.VIEW -d "gopalstudio://meta?e=1"; sleep 5
 adb shell dumpsys activity activities | grep -m3 -E "ResumedActivity"
 adb shell uiautomator dump /sdcard/u.xml >/dev/null; adb shell cat /sdcard/u.xml | grep -oE 'text="[^"]+"' | head -20
-adb shell pidof $P || exit 1
+adb shell am force-stop $P; adb shell monkey -p $P -c android.intent.category.LAUNCHER 1; sleep 12
+python3 .github/tap.py
+adb logcat -d | grep -iE "FATAL|Ads *:|UserMessaging|Plugin: Ads|\"height\"|\"ready\"" | tail -30
+adb shell dumpsys activity top | grep -iE "AdView|WebView" | head
+adb shell pidof $P || { echo "APP IS NOT RUNNING"; exit 1; }
