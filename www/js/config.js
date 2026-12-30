@@ -19,6 +19,13 @@ export const META_SERVER = 'https://gopal-studio.gujjarpushu92.workers.dev'; // 
 // true only after Meta approves the app (App Review). Until then only people with a role in the Meta app can connect.
 export const META_APPROVED = false;
 
+// Ads (Google AdMob). The IDs are public values from admob.google.com > Apps > Gopal Studio.
+export const ADS_ON = false;
+export const ADS_TEST = true; // true shows Google's demo ads. Set to false only for the Play Store build
+export const ADMOB_APP_ID = ''; // like ca-app-pub-123~456
+export const ADMOB_BANNER = ''; // like ca-app-pub-123/789
+export const ADMOB_FULL = '';
+
 export const GEMINI_TEXT_MODEL = 'gemini-flash-latest';
 export const GEMINI_SPARE_MODEL = 'gemini-3.5-flash-lite'; // when the main one is busy
 export const GEMINI_VIDEO_MODEL = 'gemini-omni-1.1-flash';

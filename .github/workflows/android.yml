@@ -11,6 +11,10 @@ on:
         description: Turn on Facebook and Instagram in this test APK (people with a role in the Meta app only)
         type: boolean
         default: false
+      ads:
+        description: Show Google's demo ads in this test APK
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -29,6 +33,9 @@ jobs:
       - name: Turn on Facebook and Instagram for this test APK
         if: github.event_name == 'workflow_dispatch' && inputs.meta
         run: sed -i 's/META_ON = false/META_ON = true/' www/js/config.js
+      - name: Turn on ads (demo ads in a test APK; on a push, only to check that the code compiles)
+        if: github.event_name == 'push' || inputs.ads
+        run: sed -i 's/ADS_ON = false/ADS_ON = true/' www/js/config.js
       - run: npm install
       - run: npm test
       - run: npm run android

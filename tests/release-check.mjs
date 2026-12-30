@@ -10,5 +10,11 @@ if (c.META_ON) {
   else if (!readFileSync('www/index.html', 'utf8').includes(c.META_SERVER)) bad.push('www/index.html must allow META_SERVER in connect-src');
   if (!c.META_APPROVED) bad.push('Facebook and Instagram are on but Meta has not approved the app: set META_ON = false for a public release');
 }
+if (c.ADS_ON) {
+  if (c.ADS_TEST) bad.push('Ads are in demo mode: set ADS_TEST = false for a public release');
+  if (!/^ca-app-pub-\d+~\d+$/.test(c.ADMOB_APP_ID) || ![c.ADMOB_BANNER, c.ADMOB_FULL].every(x => /^ca-app-pub-\d+\/\d+$/.test(x))) bad.push('The AdMob IDs in www/js/config.js are not filled in');
+  if ([c.ADMOB_APP_ID, c.ADMOB_BANNER, c.ADMOB_FULL].some(x => x.includes('3940256099942544'))) bad.push('These are Google demo ad IDs: use your own');
+  if (/^\| Ads \| No/m.test(readFileSync('store/listing.md', 'utf8'))) bad.push('store/listing.md still says the app has no ads');
+}
 if (bad.length) { console.error('Not ready for Play Store:\n- ' + bad.join('\n- ')); process.exit(1); }
 console.log('Release check passed');

@@ -1,5 +1,6 @@
 // Adds our native code and settings to the generated android/ folder. Safe to run again.
 import { cpSync, readFileSync, writeFileSync } from 'node:fs';
+import { ADS_ON, ADS_TEST, ADMOB_APP_ID } from '../www/js/config.js';
 const edit = (path, from, to, done) => {
   const s = readFileSync(path, 'utf8');
   if (s.includes(done)) return;
@@ -30,3 +31,14 @@ edit(manifest, '</activity>', `    <intent-filter>
             </intent-filter>
         </activity>`, 'android:host="meta"');
 edit('android/app/src/main/AndroidManifest.xml', 'android:allowBackup="true"', 'android:allowBackup="false"', 'android:allowBackup="false"');
+// The ads code and Google's advertising ID permission go in only when ads are on.
+if (ADS_ON) {
+  cpSync('native-ads', 'android/app/src/main/java', { recursive: true });
+  edit('android/app/build.gradle', 'dependencies {', `dependencies {
+    implementation 'com.google.android.gms:play-services-ads:25.4.0'
+    implementation 'com.google.android.ump:user-messaging-platform:4.0.0'`, 'play-services-ads:');
+  const id = ADS_TEST ? 'ca-app-pub-3940256099942544~3347511713' : ADMOB_APP_ID;
+  if (!/^ca-app-pub-\d+~\d+$/.test(id)) throw new Error('ADMOB_APP_ID is not filled in');
+  edit(manifest, '</application>', `    <meta-data android:name="com.google.android.gms.ads.APPLICATION_ID" android:value="${id}" />\n    </application>`, 'gms.ads.APPLICATION_ID');
+  edit('android/app/src/main/java/com/gopalstudio/app/MainActivity.java', 'super.onCreate', 'registerPlugin(AdsPlugin.class);\n        super.onCreate', 'AdsPlugin.class');
+}

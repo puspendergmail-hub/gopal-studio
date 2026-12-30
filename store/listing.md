@@ -50,3 +50,9 @@ Gopal Studio is an independent app and is not made or approved by Google, Anthro
 - Photos and videos: collected, optional, for app functionality. Four still pictures go to the AI service the person connected, only when they ask for a title and caption.
 - Shared: No, because the person starts each transfer and the app says where it goes.
 - Name, email, password hash, whole videos, keys: not collected. They stay on the phone.
+
+## When ads are on
+- Description: remove the words "No ads."
+- Ads: Yes. Advertising ID: used, for advertising and for fraud prevention.
+- Data safety, collected and shared with Google AdMob: approximate location, device or other IDs, app interactions, diagnostics. Purposes: advertising, analytics, fraud prevention. Compare with Google's own page for the Mobile Ads SDK before you sign.
+- AdMob: add the app-ads.txt file and link the app after it is live on Google Play. Real ads can stay limited until AdMob has reviewed the app.

@@ -5,6 +5,7 @@ import { textVideo } from './render.js';
 import { GEMINI_VIDEO_USD_PER_SEC, POLICY_URL, REPORT_FORM_ID, REPORT_FIELD, YOUTUBE_ON, META_ON } from './config.js';
 import { upload } from './youtube.js';
 import * as meta from './meta.js';
+import * as ads from './ads.js';
 import { needsPerson, isDue, fmt, autoPlan, month, fullText } from './logic.js';
 
 const $ = s => document.querySelector(s), app = $('#app');
@@ -85,7 +86,7 @@ const pages = {
   settings: () => `<section class="page tabs">${head('Settings', 'home')}<div><h2>AI apps</h2>${Object.entries(SERVICES).map(([k, s]) => `<div class="row"><span class="mark">${s.name[0]}</span><span class="t"><b>${s.name}</b><span class="dim small">${s.does}</span></span><button class="btn sm ${S.keys[k] ? 'on' : 'line'}" data-go="key-${k}">${S.keys[k] ? 'Connected' : 'Connect'}</button></div>`).join('')}<p class="lock small">${ic.lock}Your keys are encrypted</p></div>
     <div><h2>Post to</h2><p class="dim small">${YOUTUBE_ON || META_ON ? 'Connected apps post by themselves. For the others,' : 'At the time you choose,'} the app reminds you and you share the video with one tap.</p>${PLACES.map(p => `<div class="row"><span class="mark b">${p[0]}</span><b class="t">${p}</b>${p === 'YouTube' && YOUTUBE_ON ? `<button class="btn sm ${S.yt ? 'on' : 'line'}" data-go="youtube">${S.yt ? 'Connected' : 'Connect'}</button>` : p !== 'YouTube' && META_ON ? `<button class="btn sm ${linked(p) ? 'on' : 'line'}" data-go="meta">${linked(p) ? 'Connected' : 'Connect'}</button>` : '<span class="dim small">Reminder</span>'}</div>`).join('')}</div>
     <div><h2>About</h2><div class="row"><a class="t" href="${POLICY_URL}privacy.html" target="_blank" rel="noopener">Privacy Policy</a></div><div class="row"><a class="t" href="${POLICY_URL}terms.html" target="_blank" rel="noopener">Terms</a></div></div>
-    <div><h2>Account</h2><div class="row"><span class="t"><b>${esc(S.name)}</b><span class="dim small">${esc(S.email)}</span></span><button class="btn sm line" data-go="name">Edit name</button></div><div style="display:grid;gap:10px;margin-top:12px"><button class="btn line" data-go="password">Change password</button><button class="btn line" data-act="logout">Log out</button><button class="link" style="color:var(--bad)" data-go="remove">Delete account</button></div></div></section>${nav('settings')}`,
+    <div><h2>Account</h2><div class="row"><span class="t"><b>${esc(S.name)}</b><span class="dim small">${esc(S.email)}</span></span><button class="btn sm line" data-go="name">Edit name</button></div><div style="display:grid;gap:10px;margin-top:12px"><button class="btn line" data-go="password">Change password</button>${ads.choices.needed ? '<button class="btn line" data-act="adchoices">Ad choices</button>' : ''}<button class="btn line" data-act="logout">Log out</button><button class="link" style="color:var(--bad)" data-go="remove">Delete account</button></div></div></section>${nav('settings')}`,
   report: id => `<section class="page">${head('Report AI content', 'post-' + id)}<p class="dim">What is wrong with this video?</p>${REPORT_FORM_ID ? '' : '<div class="empty"><b>Reports are not switched on yet</b><span class="dim">This is a test version of the app.</span></div>'}<form data-form="report" data-id="${id}"><div class="opts" style="margin:0">${REASONS.map((r, i) => `<label class="opt" style="width:100%;display:flex;gap:12px;align-items:center"><input type="radio" name="why" value="${r}" required ${i ? '' : 'checked'}>${r}</label>`).join('')}</div><label for="note">Tell us more (optional)<textarea class="in" id="note" name="note" rows="3" maxlength="500"></textarea></label><p class="dim small">We receive your reason, your note and the video title. The video itself stays on your phone.</p><p class="err" role="alert"></p><button class="btn" ${REPORT_FORM_ID ? '' : 'disabled'}>Send report</button></form></section>`,
   remove: () => `<section class="page">${head('Delete account?', 'settings')}<p>Your account, videos, posts and keys on this phone will be deleted. To use the app again you will need to sign up again. This cannot be undone.</p><p class="dim">Videos already on YouTube or other apps stay there.</p><p class="err" role="alert"></p><button class="btn" data-act="remove">Yes, delete</button><button class="btn line" data-go="settings">Keep it</button></section>`,
   youtube: () => `<section class="page">${head('YouTube', 'settings')}<p>Gopal Studio uses YouTube API Services to upload the videos you schedule. It cannot see your other videos, comments or password.</p><p class="dim">By connecting you agree to the <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener">YouTube Terms</a>, the <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Google Privacy Policy</a> and our <a href="${POLICY_URL}privacy.html" target="_blank" rel="noopener">Privacy Policy</a>.</p><p class="err" role="alert"></p>${S.yt ? `<button class="btn line" data-act="ytoff">Disconnect</button><p class="dim small">To remove access fully, also remove Gopal Studio at <a href="https://myaccount.google.com/permissions" target="_blank" rel="noopener">your Google permissions page</a>.</p>` : '<button class="btn" data-act="yton">Connect YouTube</button>'}</section>`,
@@ -130,6 +131,7 @@ async function draw() {
   app.innerHTML = (Object.hasOwn(pages, k) && k !== 'fill' && (k !== 'key' || Object.hasOwn(SERVICES, a)) ? pages[k] : pages.home).call(pages, a);
   cur = r; scrollTo(0, keep);
   if (k === 'home' || k === 'posts') readResults().catch(() => {});
+  ads.banner(S.in && (k === 'home' || k === 'posts'));
   if (k === 'post') { const b = await get('videos', a), v = $('#view'); if (b && v) { const u = URL.createObjectURL(b); S.urls.push(u); v.src = u; } }
 }
 function openSched(id) {
@@ -328,7 +330,8 @@ const forms = {
       } catch (e) { p.fail = e.message; await put('posts', p.id, p); throw new Error(e.message + ' Your post is saved and we will remind you.'); }
       finally { S.busy = false; bar.hidden = true; }
     }
-    toast(await remind(p) ? 'Scheduled for ' + fmt(at) : 'Saved. Turn on notifications to get reminders.'); S.tab = 'soon'; go('posts');
+    const told = await remind(p); await ads.fullScreen();
+    toast(told ? 'Scheduled for ' + fmt(at) : 'Saved. Turn on notifications to get reminders.'); S.tab = 'soon'; go('posts');
   },
 };
 const acts = {
@@ -343,6 +346,7 @@ const acts = {
     if (!cap?.Publisher) throw new Error('This works only in the Android app.');
     const { verifier, url } = await meta.signIn(); await put('kv', 'metaWait', verifier); open(url, '_blank');
   },
+  adchoices: () => ads.openChoices(),
   metapage: el => choosePage(S.pages[+el.dataset.i]),
   async metaoff() {
     for (const p of S.posts) if (p.auto?.length) { await stopAuto(p); p.auto = []; await put('posts', p.id, p); await remind(p); }

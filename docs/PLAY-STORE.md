@@ -16,5 +16,5 @@ Until Google verifies the app and the YouTube API audit passes, only test users 
 ## Update the policy before turning on
 - **YouTube**: say the app uses YouTube API Services; link the YouTube Terms and Google Privacy Policy; explain revoking access at myaccount.google.com/permissions; get agreement to the policy first.
 - **Instagram / Facebook**: say what is read and posted; add data deletion instructions (Meta asks for a URL).
-- **Ads**: name AdMob and the advertising ID; change the Ads and Data safety answers.
+- **Ads**: the policy already covers AdMob. Before `ADS_ON = true` in a public release: fill in the three AdMob IDs, set `ADS_TEST = false`, and in `store/listing.md` use the answers under "When ads are on".
 - **Paid plan**: sell digital features through Google Play Billing.

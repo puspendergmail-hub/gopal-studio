@@ -17,7 +17,7 @@ a{color:var(--main)}a.t{color:var(--ink);font-weight:600;text-decoration:none;mi
 input[type=radio],input[type=checkbox]{width:20px;height:20px;accent-color:var(--main);flex:none}
 #app{max-width:520px;margin:0 auto;min-height:100%;display:flex;flex-direction:column;overflow-x:clip}
 .page{flex:1;display:flex;flex-direction:column;gap:18px;padding:calc(16px + env(safe-area-inset-top)) 20px 28px}
-.page.tabs{padding-bottom:calc(108px + env(safe-area-inset-bottom))}
+.page.tabs{padding-bottom:calc(108px + var(--ad,0px) + env(safe-area-inset-bottom))}
 .dim{color:var(--dim)}.small{font-size:14px}.end{margin-top:auto}
 .err{color:var(--bad);font-size:15px;font-weight:600}.err:empty{display:none}
 .btn{min-height:56px;width:100%;border-radius:18px;background:var(--main);color:#fff;font-weight:600;font-size:17px;display:flex;align-items:center;justify-content:center;gap:10px;text-decoration:none;padding:8px 16px;box-shadow:0 4px 12px #28268f2e;transition:transform .12s}
